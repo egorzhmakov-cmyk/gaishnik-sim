@@ -901,6 +901,9 @@ function pedOpts(kind){
     case 'vendor':return{coat:'#7a5c3a',pants:'#33291f',hat:'babushka',hatc:'#2f6f4f',long:1,skirtc:'#4a3828',scale:.95};
     case 'granny':return{coat:'#6e3a4d',pants:'#333',hat:'babushka',hatc:'#c9a227',long:1,skirtc:'#4b3a49',scale:.92};
     case 'tourist':return{coat:'#f97316',pants:'#2b4a7a',hat:'cap',hatc:'#e5e7eb',scale:1.02,hair:'#d9b36b'};
+    case 'dealer':return{coat:'#1c2030',pants:'#15171f',hat:'fur',hatc:'#1c2030',scale:1.0,hair:'#222'};
+    case 'racer':return{coat:'#7c2d12',pants:'#1c1917',hat:null,hair:'#3a2a1a',scale:1.02};
+    case 'fight':return{coat:'#3f3f46',pants:'#27272a',hat:null,hair:'#2a1c10',scale:1.05};
     case 'jaywalker':return{coat:'#26324a',pants:'#1c2230',hat:null,hair:'#2a1c10',scale:1.04};
   }
   return{coat:'#555',pants:'#222'};
@@ -1096,7 +1099,7 @@ S3.update=function(S,G,dt,mouse){
   if(!ringH){ringH=ring(0xffb703);ringS=ring(0x86efac)}
   const t=S.anim;
   // ---- время суток ----
-  const clk=S.clock||0;
+  const clk=S.night?520:(S.clock||0);
   const night=clamp((clk-290)/210,0,1);               // 0 — день, 1 — ночь
   const early=clamp(1-clk/60,0,1)*.4;                  // утренние сумерки
   const dusk=Math.sin(clamp((clk-250)/260,0,1)*Math.PI);

@@ -222,7 +222,7 @@ html.m h1{font-size:22px}html.m h2{font-size:18px}
 <script src="lib/RGBELoader.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/meshopt_decoder.js"></script>
-<script src="scene3d.js?v=131"></script>
+<script src="scene3d.js?v=132"></script>
 <script>
 'use strict';
 (()=>{
@@ -368,7 +368,7 @@ const fdate=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).pa
 function newShift(demo){
   S={demo,clock:0,radar:{checked:0,hits:0,log:[]},radarFlash:0,colDone:0,col:[{id:1,x:.5,z:-64,tx:.5,tz:-64,yaw:Math.PI,cd:rnd(15,25),job:null,mode:"idle"},{id:2,x:.5,z:-60,tx:.5,tz:-60,yaw:Math.PI,cd:rnd(30,45),job:null,mode:"idle"}],cars:[],peds:[],pedT:rnd(6,12),sp:[rnd(0,1),rnd(0,1),rnd(0,1),rnd(0,1)],protocols:0,plan:planFor(G.day),fines:0,bonus:0,bribeCash:0,
      alco:4+3*G.up.alco,cur:null,pulling:null,sel:null,hover:null,floaters:[],anim:0,over:null,sirenT:0,
-     stats:{stops:0,ok:0,bad:0,missed:0},ending:false};
+     stats:{stops:0,ok:0,bad:0,missed:0},ending:false,night:!!(G.life&&G.life.loc==='night')};
   for(let i=0;i<70;i++)trafficStep(.1);
 }
 const timeCost=m=>m*(1-.2*G.up.thermos);
@@ -406,7 +406,7 @@ function makeCar(lane,opts={}){
   return c;
 }
 function genInfo(c){
-  const day=G.day;const p=b=>Math.min(.5,b*(1+.14*(day-1)));
+  const day=G.day;const nm=S&&S.night?1.8:1;const p=b=>Math.min(.65,b*nm*(1+.14*(day-1)));
   const V={};
   V.tint=chance(p(.06));V.light=chance(p(.06));V.belt=chance(p(.09));V.dirty=chance(p(.035));V.tires=chance(p(.04));
   V.lic_exp=chance(p(.06));V.lic_none=!V.lic_exp&&chance(p(.05));
@@ -499,7 +499,7 @@ function spawn(lane){
 function trafficStep(dt){
   S.anim+=dt;
   const eg=Math.max(3.8,7.5-.62*(G.day-1));const gap=[6,5.5,eg,eg];
-  for(let l=0;l<4;l++){S.sp[l]-=dt;if(S.sp[l]<=0)S.sp[l]=spawn(l)?rnd(.6,1.5)*gap[l]:.35}
+  for(let l=0;l<4;l++){S.sp[l]-=dt;if(S.sp[l]<=0)S.sp[l]=spawn(l)?rnd(.6,1.5)*gap[l]*(S.night?1.35:1):.35}
   for(const c of S.cars)updateCar(c,dt);
   resolveCollisions();
   S.cars=S.cars.filter(c=>c.alpha>0&&c.x>-c.len-160&&c.x<W+c.len+260);
@@ -619,7 +619,8 @@ const PEDKINDS={
 function spawnPed(){
   if(S.peds.length>=2)return;
   const kinds=['drunk','vendor','granny','tourist','jaywalker'];
-  if(S.clock>240){kinds.push('hooker','hooker','hooker')}
+  if(S.clock>240||S.night){kinds.push('hooker','hooker','hooker')}
+  if(S.night)kinds.push('dealer','dealer','racer','racer','fight','fight','drunk');
   const kind=pick(kinds);
   const p={id:++UID,kind,state:'idle',x:rnd(-1.2,.1),z:rnd(-34,-9),vz:0,yaw:Math.PI/2,ph:0,life:rnd(45,80),docs:null};
   if(kind==='hooker'){p.x=-.35;p.z=rnd(-26,-8)}
@@ -629,8 +630,8 @@ function spawnPed(){
   S.peds.push(p);
 }
 function updatePeds(dt){
-  if(!pedsOn){if(S.peds.length)S.peds.length=0;return}
-  S.pedT-=dt;if(S.pedT<=0){S.pedT=rnd(16,32);spawnPed()}
+  if(!pedsOn&&!S.night){if(S.peds.length)S.peds.length=0;return}
+  S.pedT-=dt;if(S.pedT<=0){S.pedT=S.night?rnd(9,18):rnd(16,32);spawnPed()}
   for(const p of S.peds){
     p.life-=dt;p.z+=p.vz*dt;
     if(p.state==='leave'){p.vz=p.vz||(chance(.5)?1.5:-1.5);p.yaw=p.vz>0?0:Math.PI;p.leaveT=(p.leaveT||0)+dt}
@@ -1091,7 +1092,7 @@ function resumeCareer(){
   if(sv.phase==='report'&&sv.report){
     Object.assign(S,{report:sv.report.rep,plan:sv.report.plan,protocols:sv.report.protocols,fines:sv.report.fines,stats:sv.report.stats,bribeCash:sv.report.bribeCash,ending:true});
     G.state='report';render();
-  }else if(G.life.loc==='office'){startOffice()}else{hideOv();toast('Карьера загружена: смена '+G.day+' из '+NDAYS,'good')}
+  }else if(MODES[G.life.loc]){startScene(G.life.loc)}else{hideOv();toast('Карьера загружена: смена '+G.day+' из '+NDAYS,'good')}
 }
 function newCareerDefaults(){return{protocols:0,fines:0,drunk:0,stolen:0,dep:0,fake:0,drugs:0,bribes:0,refused:0,falseAcc:0,amb:0,vip:0,missedMajor:0,stops:0,planted:0,plantFail:0,framed:0,pocketed:0,loot:0,flirts:0,charity:0,gambled:0,peds:0,saved:0}}
 function safeSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -1101,7 +1102,7 @@ function startCareer(){newGame();G.state='play';newShift(false);hideOv();toast('
 function endShift(){
   if(S.ending)return;S.ending=true;
   const fail=S.protocols<S.plan;
-  const base=salaryBase(),prem=Math.round(S.fines*.15)+S.bonus;let pay=base+prem;
+  const nm=S.night?1.6:1,base=salaryBase()+(S.night?1500:0),prem=Math.round((Math.round(S.fines*.15)+S.bonus)*nm);let pay=base+prem;
   if(fail){pay=Math.round(pay*.5);G.rep=clamp(G.rep-8,0,100)}
   G.cash+=pay;
   const notes=[];
@@ -1110,6 +1111,7 @@ function endShift(){
   G.love=clamp(G.love-10,0,100);
   if(G.susp>0){G.susp=Math.max(0,G.susp-15);notes.push('🕶 Подозрение УСБ немного улеглось (−15).')}
   S.report={fail,base,prem,pay,notes};
+  if(S.night){S.report.label='Ночной рейд';notes.push('🌙 Ночная премия ×1,6 и надбавка 1 500 ₽.')}
   lifeWrap(S.report,'road');
   if(G.rep<=10){gameOver('fired');return}
   G.state=S.evq&&S.evq.length?'event':'report';render();
@@ -1117,7 +1119,7 @@ function endShift(){
 function nextShift(){
   if(G.day>=NDAYS){clearSave();G.state='final';render();return}
   const loc=G.nextLoc||'road';G.nextLoc=null;G.tab=null;G.day++;LF().loc=loc;
-  if(loc==='office'){startOffice();saveGame('start');return}
+  if(MODES[loc]){startScene(loc);saveGame('start');return}
   G.state='play';newShift(false);hideOv();saveGame('start');toast('Новая смена. Погода всё та же — зима.','good')
 }
 function buy(id){
@@ -1153,9 +1155,9 @@ function renderReport(){
   const TABS=[['shop','🛒 Магазин'],['home','🏠 Семья'],['night','🌙 Ночь'],['assets','🏦 Имущество'],['links','🤝 Связи'],['career','🎖 Карьера']],curTab=G.tab||'shop';
   const tabBar=`<div class="row" style="justify-content:flex-start;gap:6px;margin:10px 0 8px;position:sticky;top:54px;z-index:1;background:var(--panel);padding:4px 0">${TABS.map(t=>`<button class="btn ${t[0]===curTab?'':'sec'}" style="padding:7px 12px" data-act="life" data-k="tab" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`;
   const tabBody=curTab==='home'?famBlock():curTab==='night'?nightBlock():curTab==='assets'?assetsBlock():curTab==='links'?linksBlock():curTab==='career'?careerBlock():`<h3>🛠 Снаряжение</h3><div class="shop">${gear}</div><h3>🍷 Жизнь, совесть и казино</h3><div class="shop">${serv}${casino}</div>`;
-  const locSel=`<div class="row" style="margin:12px 0 4px"><span style="color:var(--mute)">📍 Где работаем завтра:</span><button class="btn ${(G.nextLoc||'road')==='road'?'':'sec'}" data-act="life" data-k="loc" data-id="road">🚓 Трасса (план, радар)</button><button class="btn ${G.nextLoc==='office'?'':'sec'}" data-act="life" data-k="loc" data-id="office">🏢 Офис (экзамены, номера, регистрации)</button></div>`;
-  showOv(`<div class="card"><h2 style="color:var(--amber)">${R.office?'Офисный день':'Смена'} ${G.day} завершена · ${DAYSN[todayD().getDay()]} ${fdate(todayD())}</h2>
-  <p style="color:${R.fail?'#fca5a5':'#86efac'}">${R.office?(R.fail?'Слишком много ошибок: выговор, премия вдвое меньше, −8 к репутации.':'Офисный день закрыт: клиентов обслужено — '+S.protocols+'.'):R.fail?'План не выполнен: оформлено '+S.protocols+' из '+S.plan+'. Выговор, премия вдвое меньше, −8 к репутации.':'План выполнен: '+S.protocols+' из '+S.plan+'. Начальство довольно.'}</p>
+  const locSel=locSelHtml();//`<div class="row" style="margin:12px 0 4px"><span style="color:var(--mute)">📍 Где работаем завтра:</span><button class="btn ${(G.nextLoc||'road')==='road'?'':'sec'}" data-act="life" data-k="loc" data-id="road">🚓 Трасса (план, радар)</button><button class="btn ${G.nextLoc==='office'?'':'sec'}" data-act="life" data-k="loc" data-id="office">🏢 Офис (экзамены, номера, регистрации)</button></div>`;
+  showOv(`<div class="card"><h2 style="color:var(--amber)">${R.label||(R.office?'Офисный день':'Смена')} ${G.day} завершена · ${DAYSN[todayD().getDay()]} ${fdate(todayD())}</h2>
+  <p style="color:${R.fail?'#fca5a5':'#86efac'}">${R.office?(R.fail?'Слишком много ошибок: выговор, премия вдвое меньше, −8 к репутации.':(R.label||'Офисный день')+' закрыт: клиентов обслужено — '+S.protocols+'.'):R.fail?'План не выполнен: оформлено '+S.protocols+' из '+S.plan+'. Выговор, премия вдвое меньше, −8 к репутации.':'План выполнен: '+S.protocols+' из '+S.plan+'. Начальство довольно.'}</p>
   <div class="kpis">
    <div class="kpi"><b>${K.stops}</b><small>остановок</small></div>
    <div class="kpi"><b>${money(S.fines)}</b><small>штрафов выписано</small></div>
@@ -1216,7 +1218,7 @@ const RANKS=[
   {n:'Подполковник',sh:'Пп',xp:2100},{n:'Полковник',sh:'Пол',xp:2700}];
 const RANK_PERK=['Начало пути. Только трасса и окошко в офисе.','+1 200 ₽ к окладу. Начальник знает вашу фамилию.','Оклад растёт. Можно претендовать на «серьёзных» клиентов в офисе.','Свой кабинет с чайником. Оклад растёт.','Командир взвода: +1 200 ₽ к окладу.','Оклад растёт. УСБ вас уже ищет.','Начальник отделения. Оклад растёт.','Заместитель начальника. Оклад растёт.','Почти генерал. Оклад растёт.','Верхушка пирамиды. Остальное — по связям.'];
 const LF=()=>G.life;
-function lifeDefaults(){return{xp:0,rank:0,wife:65,wk:0,married:true,kids:0,ev:2,mist:null,contacts:{boss:20,pros:5,press:5,crime:0},loc:'road',alimony:0,flags:{},lastEv:[],
+function lifeDefaults(){return{xp:0,rank:0,wife:65,wk:0,married:true,kids:0,ev:2,mist:null,contacts:{boss:20,pros:5,press:5,crime:0},loc:'road',rival:15,alimony:0,flags:{},lastEv:[],
   stats:{affairs:0,exams:0,plates:0,regs:0,office:0,scandals:0,divorces:0,events:0,gifts:0,nights:0,promos:0,gray:0}}}
 function lifeFix(){const d=lifeDefaults(),L=G.life||{};G.life=Object.assign(d,L);G.life.contacts=Object.assign(d.contacts,L.contacts||{});G.life.stats=Object.assign(d.stats,L.stats||{});G.life.flags=L.flags||{}}
 const salaryBase=()=>2000+1200*LF().rank;
@@ -1263,6 +1265,7 @@ const ASSETS=[
   {id:'sto',i:'🔧',n:'СТО «Мастер» (долю взял)',p:120000,st:20,inc:7000,up:1500,as:2,biz:1,d:'Доход +7 000 ₽, расходы 1 500 ₽ за смену.'},
   {id:'cafe',i:'🍲',n:'Кафе «У трассы» (на тёщу)',p:180000,st:25,inc:11000,up:3000,as:2,biz:1,d:'Доход +11 000 ₽, расходы 3 000 ₽ за смену.'},
   {id:'hotel',i:'🏩',n:'Мини-отель на Селигере',p:400000,st:60,inc:16000,up:4500,as:3,al:3,biz:1,d:'Доход +16 000 ₽, расходы 4 500 ₽ за смену. Бизнес в шоколаде.'},
+  {id:'evac',i:'🚛',n:'Эвакуатор «Шерхан» (на брата)',p:100000,st:15,inc:6500,up:1200,as:2,biz:1,d:'Эвакуатор приносит +6 500 ₽ за смену (расходы 1 200 ₽), плюс откаты на выездах ДТП.'},
   {id:'salon',i:'🚗',n:'Автосалон на «двоюродного дядю»',p:550000,st:80,inc:26000,up:8000,as:5,biz:1,d:'Доход +26 000 ₽, расходы 8 000 ₽. УСБ очень любопытно.'}];
 const LUXE=ASSETS;
 const ownedAssets=()=>ASSETS.filter(a=>G.owned[a.id]);
@@ -1342,6 +1345,10 @@ const EVENTS=[
    O('Нанять адвоката (6 000 ₽)',{c:-6000,s:-25},'Адвокат красиво объяснил УСБ, что вы — «жертва клеветы». Они поверили. Почти.',{need:6000}),
    O('Позвонить прокурору',{s:-35,con:{pros:-5}},'Прокурор позвонил, прокурор помог. Прокурор вспомнит об этом через год.',{p:.65,bad:{fx:{s:12,con:{pros:-10}},res:'Прокурор ответил: «Мы не знакомы». Вы услышали щелчок.'},show:()=>LF().contacts.pros>=30}),
    O('Избавиться от «лишних» бумаг',{s:15,r:-3},'Бумаги сгорели. Следователи не сгорели.',{p:.35,bad:{fx:{s:30,r:-10},res:'Проверяющие нашли золу. Анализ золы показал: «документы».'}})]},
+ {id:'rival_attack',i:'🐍',t:'Петров слил вас в УСБ',w:99,when:()=>LF().rival>=55,text:'Капитан Петров слил информацию про ваши «шалости» в управление. Теперь в отделе вам улыбаются особенно подозрительно.',opts:[
+   O('Контратака: слить его в ответ',{s:6,x:8,con:{boss:-4}},'Петров огреб выговор. Вы оба в списках.',{run(){LF().rival=clamp(LF().rival-25,0,100)}}),
+   O('Мириться за бутылку (5 000 ₽)',{c:-5000,s:3},'Выпили, помирились. Петров взял бутылку и кому-то стукнул.',{need:5000,run(){LF().rival=clamp(LF().rival-30,0,100)}}),
+   O('Терпеть',{s:10,r:-3},'Подозрительные улыбки множатся. Скоро придёт УСБ.')]},
  {id:'bossfavor',i:'📞',t:'Звонок начальника',w:6,text:'Начальник отдела просит «решить вопрос» с племянником: тот гонял на «Порше» и поймал протокол.',opts:[
    O('Помочь',{r:-2,s:5,x:10,con:{boss:12}},'Протокол испарился. Начальник взял вас на заметку, но и вы его.'),
    O('Отказаться по закону',{r:5,con:{boss:-12}},'Начальник бросил трубку. Репутация выросла, карьера — нет.'),
@@ -1450,7 +1457,7 @@ function checkPromo(notes){
 function lifeWrap(R,mode){
   const L=LF(),notes=R.notes;
   // опыт
-  const xpGain=mode==='office'?S.off.served*5+Math.floor((S.off.gray||0)/2000):S.protocols*6+Math.floor(S.fines/2000)+(R.fail?-10:10);
+  const xpGain=mode!=='road'?S.off.served*5+Math.floor((S.off.gray||0)/2000):S.protocols*6+Math.floor(S.fines/2000)+(R.fail?-10:10);
   L.xp=Math.max(0,L.xp+xpGain);
   notes.push(`⭐ Опыт +${xpGain}`);
   // пассив
@@ -1696,21 +1703,17 @@ function cInspector(){
     {t:'🔢 Выдать по очереди',sub:'как всем',run:()=>({fx:{r:4,x:8},res:'Выдали номер по очереди. Проверяющий записал «без замечаний».',ok:1})}],quality:()=>true};
 }
 function genClient(){
-  const day=G.day,w=[[cExam,4],[cPlate,2],[cReg,3],[cFine,1.4],[cComplaint,1.2],[cSchool,1],[cVip,.8],[cTO,1.2],[cPress,.7],[cCat,.5]];
+  const day=G.day,w=[[cExam,4],[cPlate,2],[cReg,3],[cFine,1.4],[cComplaint,1.2],[cSchool,1],[cVip,.8],[cTO,1.2],[cPress,.7],[cCat,.5],[()=>wpickA(MINIS),6]];
   if(day>=3&&chance(.1))return cInspector();
   const tot=w.reduce((s,x)=>s+x[1],0);let r=Math.random()*tot;for(const x of w){r-=x[1];if(r<=0)return x[0]()}return cExam();
 }
-function startOffice(){
-  LF().loc='office';LF().stats.office++;newShift(false);
-  S.off={i:0,n:8,served:0,gray:0,bonus:0,mistakes:0,cur:null,res:null,log:[]};S.plan=8;S.cur=null;
-  G.state='office';S.off.cur=genClient();hideOv();render();toast('Офисный день: экзамены, номера, регистрации, жалобы.','good');
-}
+function startOffice(){startScene("office")}
 function renderOffice(){
   const o=S.off,c=o.cur;
   const dots=Array.from({length:o.n},(_,i)=>i<o.served?'●':i===o.served?'◉':'○').join(' ');
   const opts=o.res?`<div class="bubble" style="margin:0 0 10px;font-style:normal">${o.res.res}</div><div>${fxText(o.res.fx)}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="life" data-k="ofcnext">${o.served>=o.n?'Закрыть окно и подвести итоги':'Следующий клиент'}</button></div>`
-   :`<div class="acts">`+c.opts.map((p,i)=>`<button class="btn ${p.bribe?'red':'blue'}" data-act="life" data-k="ofc" data-i="${i}">${p.t}<br><small>${p.sub||''}</small></button>`).join('')+`</div>`;
-  showOv(`<div class="card"><div class="dhead"><span class="badge" style="background:#0e7490">ОФИС</span><b style="font-size:18px">${c.icon} ${c.title}</b><span class="plt">Окно №${c.win||(c.win=rint(1,9))}</span><span class="today" style="display:inline">${dots}</span></div>
+   :`<div class="acts">`+c.opts.map((p,i)=>`<button class="btn ${p.bribe?'red':'blue'}" data-act="life" data-k="ofc" data-i="${i}" ${p.need&&G.cash<p.need?"disabled":""}>${p.t}<br><small>${p.sub||''}</small></button>`).join('')+`</div>`;
+  showOv(`<div class="card"><div class="dhead"><span class="badge" style="background:${MODES[o.mode||'office'].col}">${MODES[o.mode||'office'].badge}</span><b style="font-size:18px">${c.icon} ${c.title}</b><span class="plt">${MODES[o.mode||'office'].win}${c.win||(c.win=rint(1,9))}</span><span class="today" style="display:inline">${dots}</span></div>
   <div class="dgrid"><div class="col"><div class="face">${c.P.face}</div><div class="nm">${c.P.full}</div><div class="sub">клиент ${Math.min(o.served+1,o.n)} из ${o.n}</div><div class="bubble">«${c.say}»</div></div>
   <div class="col docs"><div class="doc lic"><div class="dt">ДЕЛО / ДОКУМЕНТЫ</div><dl>${c.info.map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl></div>${c.extra||''}
    <div class="doc os"><div class="dt">КОНТРОЛЬ</div><dl><dt>Серые доходы</dt><dd>${money(o.gray)}</dd><dt>Ошибок</dt><dd>${o.mistakes}</dd><dt>Репутация</dt><dd>${Math.round(G.rep)}</dd><dt>УСБ</dt><dd>${G.susp}%</dd></dl></div></div>
@@ -1744,11 +1747,183 @@ function endOffice(){
   G.love=clamp(G.love-8,0,100);
   if(G.susp>0){G.susp=Math.max(0,G.susp-12);notes.push('🕶 Подозрение УСБ улеглось (−12).')}
   S.protocols=o.served;S.fines=0;
-  S.report={fail,base,prem,pay,notes,office:1,mistakes:o.mistakes,gray:o.gray};
+  S.report={fail,base,prem,pay,notes,office:1,mistakes:o.mistakes,gray:o.gray,label:MODES[o.mode||'office'].label};
   lifeWrap(S.report,'office');
   if(G.rep<=10){gameOver('fired');return}
   G.state=S.evq&&S.evq.length?'event':'report';render();
 }
+
+/* ================= LIFE 2: ночной рейд, ДТП и эвакуатор, кабинет начальника, мини-игры ================= */
+const mkc=(kind,icon,title,P,say,info,opts,extra)=>({kind,icon,title,P,say,info,opts,extra:extra||'',quality:()=>true});
+const R=(fxo,res,x)=>Object.assign({fx:fxo,res},x||{});
+const evacBonus=()=>G.owned.evac?5000:0;
+const names2=()=>[pname(),pname()];
+
+/* --- ночные «встречи» на обочине (новые виды пешеходов) --- */
+Object.assign(PEDKINDS,{
+  dealer:{icon:'💊',name:'Подозрительный парень',face:'🕶'},
+  racer:{icon:'🏁',name:'Уличный гонщик',face:'😎'},
+  fight:{icon:'🥊',name:'Драка у бара',face:'🤬'}});
+Object.assign(PEDDEF,{
+  dealer:{intro:'Парень в капюшоне нервно оглядывается и что-то прячет в снегу у столба. Увидев вас, делает вид, что просто завязывает шнурок.',opts:[
+    {id:'search',t:'🔎 Досмотреть',min:4,run:()=>chance(.7)?{title:'Изъято',rep:4,plan:1,fines:8000,lines:[L('good','В снегу — три свёртка и телефон с «кураторами». Протокол, изъятие, премия.')]}:{title:'Чисто',rep:-2,lines:[L('warn','Он просто искал потерянные ключи. Извинились.'),L('bad','Он записал вашу фамилию и номер жетона.')]}},
+    {id:'follow',t:'🕵 Проследить за «хозяином»',min:12,run:()=>chance(.5)?{title:'Накрыли «точку»',rep:8,plan:2,fines:20000,lines:[L('good','Проследили до «хозяина». Группа задержана, дело в прокуратуре, начальство довольно.')]}:{title:'Упустили',rep:-3,lines:[L('warn','Парень нырнул во дворы и пропал. Час потрачен зря.')]}},
+    {id:'take',t:'💵 «Договориться»',min:2,run:()=>{const c=rint(5,15)*1000;return{title:'Договорились',cash:c,rep:-8,susp:14,lines:[L('warn','Получили '+money(c)+' «за беспокойство».'),L('bad','Закладчики работают в связке с УСБ чаще, чем кажется.')]}}},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('info','Парень выдохнул. Утром тут будет очередной «клад».')]})}]},
+  racer:{intro:'Компания в кожанках с неоновой подсветкой обсуждает «заезд». Рядом стоит тюнингованная «десятка» с выхлопом как у вертолёта.',opts:[
+    {id:'stop',t:'🛑 Пресечь заезд',min:5,run:()=>({title:'Заезд сорван',rep:3,plan:1,fines:5000,lines:[L('good','Выписан протокол за шум и подготовку к гонке. «Десятка» уехала смирно.')]})},
+    {id:'bet',t:'🎲 Поставить на «десятку» (2 000 ₽)',min:3,run:()=>chance(.5)&&G.cash>=2000?{title:'Выиграл',cash:4000,rep:-2,susp:4,lines:[L('good','«Десятка» пришла первой. Вы выиграли 4 000 ₽.')]}:{title:'Проиграл',cash:-Math.min(2000,G.cash),rep:-2,lines:[L('bad','«Десятка» заглохла на старте. Ставка сгорела.')]}},
+    {id:'tea',t:'💵 Взять «на чай»',min:2,run:()=>({title:'На чай',cash:3000,rep:-5,susp:6,lines:[L('warn','Гонщики «скинулись» на ваш чай. Заезд состоялся.')]})},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('info','Заезд начался с рёва. Все выжили. На этот раз.')]})}]},
+  fight:{intro:'Двое мужчин у круглосуточного бара выясняют отношения. Пока на словах и жестах. Зрители ставят.',opts:[
+    {id:'part',t:'🙌 Разнять',min:5,run:()=>({title:'Разняли',rep:4,plan:1,fines:500,lines:[L('good','Разняли, составили протокол по ст. 20.1 КоАП. Мужчины, обнявшись, ушли пить вместе.')]})},
+    {id:'fine',t:'💵 Взять с обоих «за беспокойство»',min:3,run:()=>({title:'За беспокойство',cash:4000,rep:-5,susp:6,lines:[L('warn','С каждого по 2 000 ₽. Квитанцию «забыли».')]})},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('bad','Через десять минут драка перешла в стадию «скорая». Коллеги записали отсутствие реакции.')]})}]}});
+
+/* --- ДТП и эвакуатор --- */
+function cDtpSmall(){const [A,B]=names2(),amt=rint(10,20)*1000;
+  return mkc('dtp1','🚗','Мелкое ДТП: двое спорят',A,pick(['Он выехал на красный, я точно видел!','Это он мне в бок въехал, я стоял!','Я двигался по главной, он обязан был уступить!']),[['Участники',A.full+' и '+B.full],['Повреждения','Бампер, фара, пара нервов'],['Схема','Спорная, у каждого своя'],['Алкоголь','Нет']],[
+    {t:'📐 Оформить по схеме и закону',sub:'честно',run:()=>R({x:5,r:2},'Виновного определили по схеме. Оба недовольны, значит, всё честно.',{ok:1})},
+    {t:'📄 Европротокол: разъехаться',sub:'быстро',run:()=>R({x:2},'Оформили европротокол. Разъехались с бранью.')},
+    {t:`💵 Виновным назначить того, кто заплатит (~${money(amt)})`,sub:'в карман',bribe:1,run:()=>R({c:amt,s:6,r:-3},'Виновным оказался тот, у кого толще кошелёк. Звучит знакомо.',{gray:amt})},
+    {t:'🚛 Вызвать «знакомый» эвакуатор',sub:'откат с эвакуатора',bribe:1,run:()=>R({c:4000+evacBonus(),s:3},G.owned.evac?'Приехал ваш эвакуатор «Шерхан». Откат плюс собственный доход.':'Эвакуатор приехал за 10 минут. Откат — наличными.',{gray:4000+evacBonus()})}]);}
+function cDtpDrunk(){const A=pname(),amt=rint(30,60)*1000;
+  return mkc('dtp2','🍺','ДТП с пьяным виновником',A,'Я не пил! Это… лекарство от кашля.',[['Виновник',A.full],['Алкотестер','1,3 ‰ (это не кашель)'],['Пострадавшие','Нет, повезло']],[
+    {t:'📋 Оформить, освидетельствование',sub:'по закону',run:()=>R({x:10,r:4,c:3000},'Оформили по закону, водитель лишён прав. Премия за раскрытие 3 000 ₽.',{ok:1})},
+    {t:`💵 Договориться (~${money(amt)})`,sub:'без протокола',bribe:1,run:()=>R({c:amt,s:12,r:-6,f:{badDriver:1}},'Пьяный водитель уехал домой. Дальше — как повезёт.',{gray:amt,bad:1})},
+    {t:'🚓 Отвезти домой на патрульной',sub:'мягко',run:()=>R({r:-4,s:4},'Довезли до подъезда. Жена водителя была не рада и вам тоже.',{bad:1})}]);}
+function cDtpInjured(){const A=pname();
+  return mkc('dtp3','🚑','Сбит пешеход',A,'Я стоял на переходе! А он не затормозил…',[['Пострадавший','Средней тяжести'],['Виновник','Владелец дорогого внедорожника (в курсе кто)'],['Свидетели','Двое, оба «не видели»']],[
+    {t:'🚑 Вызвать скорую, оформить честно',sub:'по закону',run:()=>R({x:12,r:6,con:{boss:-4}},'Пешехода увезли, виновника задержали. Начальник недоволен: «внедорожник знакомый».',{ok:1})},
+    {t:'🤐 «Замять»: виновник просил',sub:'конверт 30 000',bribe:1,run:()=>R({c:30000,s:18,r:-10},'Дело «заминается», а человек в больнице. Совесть звонит каждую ночь.',{gray:30000,bad:1})},
+    {t:'🤝 Уговорить пострадавшего на «мировую» (8 000 ₽)',sub:'частично честно',bribe:1,run:()=>R({c:8000,s:6,r:-2},'Стороны договорились. Вам кивнули. Сумма в конверте.',{gray:8000})}]);}
+function cEvacIllegal(){const P=pname();
+  return mkc('evac','🚛','Эвакуация: парковка на тротуаре',P,'Я на минуточку! Выскочил за хлебом!',[['Нарушение','Парковка на тротуаре у школы'],['Эвакуатор','Ждёт у обочины'],['Ваша доля','Только если эвакуатор «свой»']],[
+    {t:'🚛 Эвакуировать на штрафстоянку',sub:'по закону',run:()=>R({c:1500+evacBonus(),x:3},G.owned.evac?'Ваш эвакуатор довольно зарычал. Доля идёт в кассу.':'Машину увезли. Диспетчер выдал вам талон на чай.',{ok:1,gray:0})},
+    {t:'📝 Выписать штраф 3 000 ₽',sub:'без эвакуации',run:()=>R({x:4,r:1},'Штраф выписан. Хозяин вернулся и тихо ругался.',{ok:1})},
+    {t:'🙏 Предупредить, не наказывать',sub:'добрый полицейский',run:()=>R({r:2,x:1},'Водитель обещал больше не парковаться на тротуаре. Верить не стоит.')},
+    {t:'💵 «Эвакуатор за долю»',sub:'откат с владельца',bribe:1,run:()=>R({c:4000,s:4},'Хозяин «выкупил» машину прямо с крючка. Вам досталась часть.',{gray:4000})}]);}
+function cDtpPile(){const A=pname();
+  return mkc('dtp4','💥','Массовое ДТП на трассе',A,'Здесь семь машин! Скользко! Помогите!',[['Участвуют','5–7 машин'],['Видимость','Метель, как обычно'],['Пострадавшие','Лёгкие, но много']],[
+    {t:'🚧 Организовать объезд, вызвать МЧС',sub:'главное — безопасность',run:()=>R({x:14,r:5},'Организовали объезд, помогли пострадавшим. МЧС похвалила.',{ok:1})},
+    {t:'📝 Оформлять всех по очереди',sub:'бумажная работа',run:()=>R({x:8,r:1,l:-4},'Часов шесть в метель. Потом ещё шесть в протоколах.',{ok:1})},
+    {t:'🏃 Уехать к другому вызову',sub:'«я тут не нужен»',run:()=>R({r:-8,s:6},'Через час о вашем «другом вызове» спросит начальник.',{bad:1})}]);}
+function cDtpVip(){const A=pname();A.full='Депутат '+A.full.split(' ')[1];A.face='🎩';
+  return mkc('dtp5','🎩','ДТП с участием «блатной» машины',A,'Мы с вами договоримся. Я — человек уважаемый.',[['Виновник','Депутат районного уровня'],['Ущерб','Зеркало, бампер, самолюбие'],['Свидетели','Журналист из соседнего дома']],[
+    {t:'📋 Оформить честно',sub:'без поблажек',run:()=>R({r:3,x:8,con:{boss:-6}},'Протокол составлен. Депутат запомнил фамилию. Вы тоже запомнили его фамилию.',{ok:1})},
+    {t:'📁 Бумаги «потеряются»',sub:'услуга депутату',run:()=>R({con:{boss:10},s:6,x:4,c:10000},'Депутат благодарит. 10 000 ₽ «на память».',{gray:10000,bad:0})}]);}
+function cDtpInsur(){const P=pname();P.face='💼';
+  return mkc('dtp6','📑','Страховой агент просит «в плюс»',P,'Нужна справка о ДТП, но чтобы ущерб был побольше. Я знаю, как это красиво делается.',[['Услуга','Приукрасить справку о ДТП'],['Благодарность','10 000 ₽']],[
+    {t:'💵 Приукрасить справку',sub:'мошенничество',bribe:1,run:()=>R({c:10000,s:10,r:-3},'Справка стала «красивее». Страховая тоже заметит. Позже.',{gray:10000,bad:1})},
+    {t:'🛑 Отказать',sub:'по закону',run:()=>R({r:3,x:6},'Агент ушёл с кислым лицом. Вы — с чистой совестью.',{ok:1})},
+    {t:'🔎 Проверить агента',sub:'+1 час',run:()=>chance(.6)?R({x:12,r:5,c:3000},'Агент оказался в розыске за мошенничество. Премия 3 000 ₽.',{ok:1}):R({x:2,r:-1},'Агент оказался чист. Недоразумение.')}]);}
+function cDtpBlog(){const P=pname();P.face='📱';
+  return mkc('dtp7','📱','Блогер снимает вас',P,'Я стримлю! Дорогие подписчики, вот инспектор, который работает… или не работает?',[['Зрителей в эфире','12 800'],['Тема','«Как работают гаишники»']],[
+    {t:'😎 Вести себя безупречно',sub:'в кадре',run:()=>R({r:4,con:{press:6},x:4},'Вы вежливо ответили на вопросы. Видео собрало миллион просмотров. Теперь вы звезда.',{ok:1})},
+    {t:'📵 Отобрать телефон',sub:'грубо',run:()=>R({s:10,r:-6,con:{press:-8}},'Трансляция оборвалась на самом интересном. Вы — в трендах.',{bad:1})},
+    {t:'🤷 Игнорировать',sub:'работать молча',run:()=>R({x:2},'Блогер потерял интерес и ушёл снимать собаку.')}]);}
+function cDtpFound(){const P=pname();
+  return mkc('dtp8','🔓','Найдена угнанная машина',P,'Это моя! Я её три месяца искал!',[['Машина','Найдена на пустыре'],['Владелец','Заявил об угоне 3 месяца назад'],['Состояние','Без колёс, зато с наклейкой «Не влюбляйся»']],[
+    {t:'📋 Оформить находку',sub:'по закону',run:()=>R({x:10,r:4,c:3000},'Машину вернули владельцу, составили акт. Премия 3 000 ₽.',{ok:1})},
+    {t:'💵 Вернуть «за спасибо» (5 000 ₽)',sub:'в обход',bribe:1,run:()=>R({c:5000,s:4},'Владелец «отблагодарил». Колёса отдельно.',{gray:5000})}]);}
+function cDtpWitness(){
+  const side=pick(['слева','справа']),other=side==='слева'?'справа':'слева',liar=rint(0,2),P=pname();
+  const st=[0,1,2].map(i=>i===liar?other:side);
+  const opts=[0,1,2].map(i=>({t:`🕵 Лжёт свидетель №${i+1}`,sub:'поймать на лжи',run:()=>i===liar?R({x:12,r:4},'Верно! Он путался в показаниях. Дело закрыто честно.',{ok:1}):R({x:1,r:-3},'Не он. Обвинили честного человека. Неловко.',{bad:1})}));
+  opts.push({t:'🤷 Все говорят правду',sub:'принять как есть',run:()=>R({r:-3,x:2},'Один из свидетелей всё-таки лгал. Дело решили не в пользу правды.',{bad:1})});
+  return mkc('dtp9','🕵','Свидетели расходятся',P,'Красная машина ехала… ну, примерно… вот там.',[['Свидетель №1','Красная машина ехала '+st[0]],['Свидетель №2','Красная машина ехала '+st[1]],['Свидетель №3','Красная машина ехала '+st[2]]],opts);
+}
+const DTPS=[[cDtpSmall,3],[cDtpDrunk,2],[cDtpInjured,1.2],[cEvacIllegal,2.5],[cDtpPile,1],[cDtpVip,1],[cDtpInsur,1],[cDtpBlog,.8],[cDtpFound,1],[cDtpWitness,2]];
+
+/* --- кабинет начальника: интриги --- */
+function cBoss(title,icon,say,info,opts,face){const P=pname();P.full='Начальник отдела';P.face=face||'🧑‍💼';return mkc('boss','🏛',title,P,say,info,opts)}
+function bossCards(){const L=LF(),rv=L.rival;return [
+ [()=>cBoss('Совещание: нужны показатели','📊','Раскрываемость упала! Кто виноват? Вы, конечно, но давайте поищем других.',[['Тема','Показатели отдела'],['Начальник','Недоволен']],[
+   R0('📈 Подтянуть цифры','x',12,{s:8},'Цифры подтянули. Начальник кивнул. УСБ — не кивнул.'),
+   R0('📊 Честно отчитаться','r',4,{x:5},'Скромные, но настоящие цифры. Начальник вздохнул.'),
+   R0('👉 Свалить на Петрова','',0,{x:10,con:{boss:5},rival:12,r:-2},'Петров получил выговор. Он вам этого не забудет.')]),3],
+ [()=>cBoss('Интрига: Петров метит на ваше место','🐍','Слушайте, до меня дошло, что капитан Петров собирает на вас материалы.',[['Угроза','Петров (враждебность '+rv+'%)'],['Его козыри','Три жалобы и знакомый в УСБ']],[
+   R0('📝 Донос на Петрова','x',8,{s:4,con:{boss:5},rival:15},'Донос подан. Петров улыбается и пишет ответный.'),
+   R0('🤝 Подружиться (3 000 ₽)','c',-3000,{rival:-12,x:3},'Выпили, поговорили. Петров обмяк, но шило в мешке осталось.'),
+   R0('🙈 Игнорировать','',0,{rival:6},'Петров понял, что вы не опасны, и стал ещё смелее.')]),()=>rv>=15?3:1.2],
+ [()=>cBoss('Подписать липовый акт','📄','Тут бумага о выполнении ремонта дороги. Мы её не ремонтировали, но подпишите, чтобы денег не вернуть.',[['Документ','Акт о выполнении работ'],['Сумма','1 200 000 ₽']],[
+   R0('✍ Подписать','c',8000,{s:10,r:-4,con:{boss:6}},'Подписали. «Спасибо» передали в конверте.'),
+   R0('🚫 Отказаться','r',4,{con:{boss:-4},x:4},'Начальник скривился: «Ну и принципиальный нашёлся».')]),2],
+ [()=>cBoss('Общак: «на подарок министру»','🎁','Скидываемся, коллеги. Дело святое. Десять тысяч с каждого.',[['Сумма','10 000 ₽'],['Цель','Подарок министру (золотые часы)']],[
+   R0('💸 Скинуться','c',-10000,{con:{boss:15},x:10},'Часы вручили. Министр вашу фамилию не запомнил, а начальник — запомнил.',10000),
+   R0('🙅 Отказаться','',0,{con:{boss:-8},r:-2},'Начальник записал в «особый список».')]),2],
+ [()=>cBoss('Протеже начальника сдаёт аттестацию','🎓','Мой племянник. Хороший мальчик. Туповат, но хороший.',[['Кандидат','Племянник начальника'],['Результат','Двойка, но почти тройка']],[
+   R0('🤝 Помочь с оценкой','',0,{con:{boss:12},s:4,x:6},'Оценка поправилась. Начальник доволен.'),
+   R0('📏 Строго по баллам','',0,{r:4,con:{boss:-8}},'Мальчик не прошёл. Начальник не простил.')]),2],
+ [()=>cBoss('Проверка из министерства','🏛','Комиссия приезжает завтра. Надо навести красоту: покрасить бордюры и перевесить портреты.',[['Срок','Завтра'],['Бюджет','«Найдите сами»']],[
+   R0('🎨 Показуха (5 000 ₽)','c',-5000,{r:5,s:-4,x:6},'Бордюры покрашены, портреты висят ровно. Комиссия счастлива.',5000),
+   R0('📑 Показать как есть','',0,{r:-4,x:2},'Комиссия видела реальность. Реальность не понравилась.')]),2],
+ [()=>cBoss('Баня с начальством','🧖','Едем в баню. Расслабимся, поговорим по-мужски (по-женски). Возражений не принимаю.',[['Участники','Начальник, прокурор, пара «друзей»'],['Тема','«Карьерный рост»']],[
+   R0('🍻 Поехать','',0,{con:{boss:18,pros:8},l:8,w:-5,k:8,x:8},'Парились, пили (чай!), решали вопросы. Вернулись пахнущие берёзой.'),
+   R0('🏠 Отказаться','',0,{con:{boss:-5},w:3},'Остались дома, смотрели телевизор. Начальник напишет вам в рапорт.')]),2],
+ [()=>cBoss('Подставить коллегу ради повышения','🕳','Нужно освободить место. Один из ваших напарников подойдёт. У него «кое-что» в личном деле.',[['Жертва','Лейтенант Орлов'],['Награда','Должность старшего инспектора']],[
+   R0('🕸 Подставить Орлова','x',40,{r:-8,s:10,con:{boss:8}},'Орлов уволен. Вы повышены. Спится не очень.'),
+   R0('🤝 Предупредить Орлова','',0,{r:6,x:8,con:{boss:-6}},'Орлов вам благодарен. Начальник — нет.')]),()=>L.rank>=3?1.5:0.5],
+ [()=>cBoss('УСБ просит стучать','🕵','Мы знаем, что в отделе творится. Помогите следствию — и мы закроем глаза на ваши «шалости».',[['Просьба','Информировать об отделе'],['Награда','Снижение подозрений']],[
+   R0('🤫 Согласиться','',0,{s:-15,r:-2,con:{boss:-15},x:6},'Теперь вы чей-то информатор. Спокойно живёте. Пока.'),
+   R0('🚫 Отказаться','',0,{r:5,con:{boss:6},s:3},'УСБ отметило отказ. Начальник — одобрил.')]),()=>G.susp>=20?3:1],
+ [()=>cBoss('Начальник предлагает повышение','🌟','Есть вакансия. Нужна небольшая услуга. Совсем небольшая.',[['Награда','Повышение'],['Услуга','Закрыть глаза на фирму родственника']],[
+   R0('✅ Согласиться','x',40,{s:12,r:-4,con:{boss:10}},'Повышение пошло, фирма работает. Вы — соучастник. Но с погонами.'),
+   R0('🙅 Отказаться','',0,{r:6,x:6,con:{boss:-8}},'Повышение досталось другому. Честность — дело дорогое.')]),()=>L.rank>=2?2:0.5],
+ [()=>cBoss('Коллега просит характеристику','📝','Я ухожу из органов. Напишите хорошую характеристику, а?',[['Кандидат','Старший лейтенант Сидоров'],['Что нужно','Тёплая характеристика']],[
+   R0('✍ Написать тепло','',0,{r:2,x:4},'Сидоров ушёл в охрану банка и всегда вас вспоминает добрым словом.'),
+   R0('✂ Отказать','',0,{r:-2},'Сидоров ушёл обиженным и с жалобой.')]),1.5]];
+}
+function R0(t,kind,v,fxo,res,cost){const f=Object.assign({},fxo);if(kind&&v)f[kind]=v;const rival=f.rival;delete f.rival;const need=cost?cost:(f.c&&f.c<0?-f.c:0);
+  return{t:t+(need?'':''),sub:'',need:need||0,run:()=>{if(rival)LF().rival=clamp(LF().rival+rival,0,100);return R(f,res,{ok:1})}}}
+function genBoss(){const arr=bossCards();const tot=arr.reduce((s,x)=>s+(typeof x[1]==='function'?x[1]():x[1]),0);let r=Math.random()*tot;
+  for(const x of arr){r-=(typeof x[1]==='function'?x[1]():x[1]);if(r<=0)return x[0]()}return arr[0][0]();}
+
+/* --- мини-игры в офисе --- */
+function vinStr(){const A='ABCDEFGHJKLMNPRSTUVWXYZ0123456789';let s='';for(let i=0;i<14;i++)s+=A[rint(0,A.length-1)];return s}
+function mVin(){const P=pname(),v=vinStr(),same=chance(.5);let w=v;if(!same){const i=rint(3,11);const c=v[i];w=v.slice(0,i)+(c==='8'?'B':c==='0'?'O':c==='B'?'8':c==='1'?'I':String.fromCharCode(((c.charCodeAt(0)-48+1)%10)+48))+v.slice(i+1)}
+  return mkc('mini','🔍','Сверка VIN',P,'Только быстро посмотрите, там всё одинаково!',[['VIN в документах',v],['VIN на кузове',w],['Задача','Совпадают ли номера?']],[
+    {t:'✅ Совпадают, регистрируем',sub:'без сомнений',run:()=>same?R({x:6,r:1},'Верно: номера идентичны. Зарегистрировали.',{ok:1}):R({x:0,r:-5,s:5,f:{badDriver:1}},'Зря: номера отличались. Теперь машина с «чужим» VIN поедет по стране.',{bad:1})},
+    {t:'🚫 Не совпадают, отказать',sub:'внимательность',run:()=>!same?R({x:8,r:3},'Отлично, нашли разницу в одном символе. Задержали машину.',{ok:1}):R({x:0,r:-3},'Ложная тревога: номера совпадали. Клиент пишет жалобу.',{bad:1})},
+    {t:'💵 «Решить вопрос» за 5 000 ₽',sub:'не разбираться',bribe:1,run:()=>R({c:5000,s:5},'Не стали вдаваться в различия. Конверт принят.',{gray:5000})}]);}
+function mLic(){const P=pname(),names=[0,1,2].map(()=>pname().full),fake=rint(0,2),opts=[];
+  const rows=[0,1,2].map(i=>{const y=rint(2012,2020);const iss=`${rint(1,28)}.${rint(1,12)}.${y}`,until=i===fake?`${rint(1,28)}.${rint(1,12)}.${y+rint(3,7)}`:iss.replace(/\d{4}$/,y+10);return['Права №'+(i+1),`${names[i]}, выдано ${iss}, до ${until}`]});
+  for(let i=0;i<3;i++)opts.push({t:`🕵 Подделка — №${i+1}`,sub:'искать ошибку',run:()=>i===fake?R({x:10,r:4},'Верно! Срок действия не бьётся с датой выдачи. Подделка.',{ok:1}):R({x:0,r:-3},'Не те права. Подделка прошла мимо.',{bad:1})});
+  opts.push({t:'🤷 Все настоящие',sub:'не искать',run:()=>R({x:0,r:-4,s:3},'Подделка прошла. Её найдут позже. Без вашей подписи, надеюсь.',{bad:1})});
+  return mkc('mini','🔎','Найди подделку',P,'Принёс три удостоверения. Одно из них, кажется, левое.',rows,opts);}
+function mChange(){const P=pname(),fee=rint(4,19)*100,pay=[1000,2000,5000][rint(0,2)],ch=pay-fee;
+  const wrong=[ch+500,ch-300,ch+200].filter(x=>x!==ch);const arr=[ch,wrong[0],wrong[1]].sort(()=>Math.random()-.5);
+  return mkc('mini','💰','Касса: сдача',P,'Вот купюра, сдачу не надо… Хотя нет, надо. Сдачу, пожалуйста.',[['Госпошлина',money(fee)],['Дали',money(pay)],['Задача','Отсчитать сдачу']],arr.map(v=>({t:`${money(v)}`,sub:'сдача',run:()=>v===ch?R({x:5,r:1},'Сдача отсчитана верно. Очередь довольна.',{ok:1}):R({r:-2,c:-Math.min(G.cash,Math.abs(v-ch))},'Ошиблись в сдаче. Разницу выплатили из своего кармана.',{bad:1})})));}
+function mPass(){const P=pname(),n=pname().full,y=rint(1960,2000),bad=chance(.5),ok=pname().full;const doc2=bad?ok:n,y2=bad?y+rint(1,3):y;
+  return mkc('mini','🪪','Сверка паспорта и прав',P,'Мне нужны права. Вот паспорт, вот медсправка.',[['Паспорт',`${n}, год рождения ${y}`],['Медсправка',`${doc2}, год рождения ${y2}`],['Задача','Совпадают ли данные?']],[
+    {t:'✅ Данные совпадают',sub:'принять',run:()=>!bad?R({x:5,r:1},'Верно. Данные совпадали.',{ok:1}):R({r:-5,s:6},'Зря: данные не совпадали. Права получил другой человек.',{bad:1})},
+    {t:'🚫 Данные не совпадают',sub:'отказать',run:()=>bad?R({x:8,r:3},'Верно! Справка чужая. Отказали.',{ok:1}):R({r:-3},'Всё совпадало, а вы отказали. Клиент пишет жалобу.',{bad:1})}]);}
+function mQueue(){const P=pname(),c=[0,1,2].map(()=>({n:pname().full,t:rint(9,17)*60+rint(0,59)}));const first=c.reduce((a,b)=>a.t<b.t?a:b);
+  const hm=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+  return mkc('mini','⏰','Очередь по записи',P,'Я записан на девять! Нет, на десять…',c.map((x,i)=>['Талон №'+(i+1),`${x.n}, запись на ${hm(x.t)}`]),c.map((x,i)=>({t:`👆 Принять №${i+1}`,sub:x.n,run:()=>x===first?R({x:5,r:1},'Верно: принимали по времени записи. Очередь довольна.',{ok:1}):R({r:-3},'Вы приняли не того. Очередь заволновалась.',{bad:1})})));}
+const MINIS=[[mVin,2],[mLic,2],[mChange,1.5],[mPass,1.5],[mQueue,1.3]];
+
+/* --- сцены (офис / ДТП / кабинет) --- */
+const MODES={
+  office:{badge:'ОФИС',col:'#0e7490',win:'Окно №',label:'Офисный день',n:8},
+  dtp:{badge:'ДТП',col:'#b45309',win:'Экипаж №',label:'Выезд на ДТП',n:7},
+  boss:{badge:'КАБИНЕТ',col:'#7c3aed',win:'Приём №',label:'День в кабинете',n:7}};
+function wpickA(a){const tot=a.reduce((s,x)=>s+x[1],0);let r=Math.random()*tot;for(const x of a){r-=x[1];if(r<=0)return x[0]()}return a[0][0]()}
+function genDtp(){return wpickA(DTPS)}
+const LOCS=[
+  {id:'road',i:'🚓',n:'Трасса',d:'Дневная смена: радар, остановки, план.',lock:()=>null},
+  {id:'night',i:'🌙',n:'Ночной рейд',d:'Ночью на трассе: пьяные, угнанные, закладчики, гонщики и «ночные» встречи. Премия ×1,6.',lock:()=>G.day<2?'со 2-й смены':null},
+  {id:'office',i:'🏢',n:'Офис',d:'Экзамены, номера, регистрации и мини-игры на внимательность.',lock:()=>null},
+  {id:'dtp',i:'🚨',n:'ДТП и эвакуатор',d:'Выезды на аварии, парковки и эвакуатор. Свой эвакуатор приносит откаты.',lock:()=>G.day<3?'с 3-й смены':null},
+  {id:'boss',i:'🏛',n:'Кабинет начальника',d:'Интриги, подставы, общак, баня с начальством. Нужны погоны.',lock:()=>LF().rank<3?'нужно звание «Прапорщик»':null}];
+function locSelHtml(){const cur=G.nextLoc||'road';
+  return `<div class="row" style="margin:12px 0 4px;justify-content:flex-start;gap:6px"><span style="color:var(--mute)">📍 Где работаем завтра:</span>`+LOCS.map(l=>{const lk=l.lock();return `<button class="btn ${l.id===cur?'':'sec'}" data-act="life" data-k="loc" data-id="${l.id}" ${lk?'disabled':''}>${l.i} ${l.n}${lk?' 🔒 '+lk:''}</button>`}).join('')+`</div><div class="sub" style="text-align:left;margin-bottom:4px">${(LOCS.find(l=>l.id===cur)||LOCS[0]).d}</div>`}
+function startScene(mode){
+  const M=MODES[mode];LF().loc=mode;LF().stats[mode]=(LF().stats[mode]||0)+1;if(mode==='office')LF().stats.office=LF().stats.office||0;
+  newShift(false);S.off={mode,i:0,n:M.n,served:0,gray:0,bonus:0,mistakes:0,cur:null,res:null,log:[]};S.plan=M.n;S.cur=null;
+  G.state='office';S.off.cur=genScene(mode);hideOv();render();toast(M.label+': '+(mode==='office'?'экзамены, номера, регистрации, мини-игры.':mode==='dtp'?'аварии, парковки, эвакуатор.':'интриги и повышение.'),'good');
+}
+function genScene(mode){return mode==='dtp'?genDtp():mode==='boss'?genBoss():genClient()}
 /*LIFE_END*/
 /* ================= update ================= */
 let paused=false;
@@ -1795,7 +1970,7 @@ function hud(){
   const rep=Math.round(G.rep);
   $('hDay').textContent=G.state==='title'?'—':`${G.day} / ${NDAYS}`;
   const cl=Math.min(SHIFT_MIN,Math.floor(S.clock));
-  $('hTime').textContent=String(9+Math.floor(cl/60)).padStart(2,'0')+':'+String(cl%60).padStart(2,'0');
+  $('hTime').textContent=String(((S.night?22:9)+Math.floor(cl/60))%24).padStart(2,'0')+':'+String(cl%60).padStart(2,'0');
   $('hTimeBar').style.width=(S.clock/SHIFT_MIN*100)+'%';
   $('hRep').textContent=rep;$('hRepBar').style.width=rep+'%';
   $('hRepBar').style.background=rep>50?'var(--green)':rep>25?'var(--amber)':'var(--red)';
@@ -1827,7 +2002,7 @@ function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;try{update(dt)}c
 try{Scene3D.usePack=PSX;Scene3D.init(cvs)}catch(e){console.error(e);$('nogl').style.display='block';cvs.style.display='none'}
 newGame();newShift(true);G.state='title';render();
 requestAnimationFrame(loop);
-window.__dbg={life:{RANKS,EVENTS,SCANDALS,DIVORCE,NIGHT,ASSETS,FAM,CON,EXAMQ,genClient,startOffice,officeAct,officeNext,lifeWrap,evPick,evNext,lifeAct,cExam,cPlate,cReg,cFine,cComplaint,cSchool,cVip,cTO,cPress,cCat,cInspector,fx,fxText,passive,famBlock,nightBlock,assetsBlock,linksBlock,careerBlock,renderEvent,renderOffice},step:update,get G(){return G},get S(){return S},makeCar,startCareer,openPed,PEDDEF};
+window.__dbg={life:{genBoss,genDtp,MINIS,DTPS,startScene,bossCards,wpickA,LOCS,locSelHtml,MODES,genScene,mVin,mLic,mChange,mPass,mQueue,RANKS,EVENTS,SCANDALS,DIVORCE,NIGHT,ASSETS,FAM,CON,EXAMQ,genClient,startOffice,officeAct,officeNext,lifeWrap,evPick,evNext,lifeAct,cExam,cPlate,cReg,cFine,cComplaint,cSchool,cVip,cTO,cPress,cCat,cInspector,fx,fxText,passive,famBlock,nightBlock,assetsBlock,linksBlock,careerBlock,renderEvent,renderOffice},step:update,get G(){return G},get S(){return S},makeCar,startCareer,openPed,PEDDEF};
 })();
 </script>
 </body>
