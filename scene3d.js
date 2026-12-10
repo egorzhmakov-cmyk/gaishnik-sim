@@ -1050,7 +1050,8 @@ S3.init=function(cv){
   window.addEventListener('resize',S3.resize);
 };
 S3.resize=function(){
-  const st=canvas.parentElement;const w=st.clientWidth;const h=Math.round(w*(window.innerHeight<720?.5:.5625));
+  const st=canvas.parentElement;const w=st.clientWidth;const mob=document.documentElement.classList.contains('m')&&!(document.body&&document.body.classList.contains('norot')&&window.innerHeight>window.innerWidth);
+  const h=mob?Math.max(120,st.clientHeight):Math.round(w*(window.innerHeight<720?.5:.5625));
   renderer.setSize(w,h,false);canvas.style.height=h+'px';camera.aspect=w/h;camera.updateProjectionMatrix();
 };
 S3.info=()=>renderer.info;S3.setView=v=>{VIEW=v};S3.getView=()=>VIEW;

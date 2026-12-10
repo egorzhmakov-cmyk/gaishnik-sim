@@ -2,7 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#070b14">
+<script>(function(){try{var m=/[?&]m=1/.test(location.search)||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<700);if(m)document.documentElement.classList.add('m')}catch(e){}})()</script>
 <title>Симулятор ГАИшника</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Russo+One&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -126,9 +129,62 @@ h1,h2,h3{font-family:'Russo One',sans-serif;font-weight:400;margin:0}
 .ach{display:inline-block;background:#2a2208;border:1px solid var(--amber);color:#fde68a;border-radius:999px;padding:3px 10px;margin:3px;font-size:13px}
 .ach.no{background:#141c30;border-color:var(--line);color:var(--mute)}
 @media(max-width:700px){#hud{grid-template-columns:repeat(3,1fr)}.chip b{font-size:15px}}
+/* ===== мобильный режим (телефон, альбомная ориентация) ===== */
+#rot{display:none;position:fixed;inset:0;z-index:50;background:#070b14;color:#e8eefc;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;gap:14px;font-size:18px}
+html.m body{min-height:100dvh;font-size:14px;touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.m #app{width:100vw;height:100dvh;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:flex;flex-direction:column}
+html.m .lightbar,html.m #foot,html.m #tip{display:none!important}
+html.m #hud{display:flex;flex:none;gap:3px;padding:3px 4px;margin:0}
+html.m .chip{flex:1 1 0;padding:2px 5px;border-radius:7px}
+html.m .chip small{font-size:8px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.m .chip b{font-size:12px}
+html.m .bar{height:3px;margin-top:1px}
+html.m #stage{flex:1;min-height:0;border-radius:0;border:0;box-shadow:none}
+html.m canvas{height:100%}
+html.m #radarbox{left:6px;top:6px;min-width:0;max-width:210px;font-size:10px;padding:3px 6px;line-height:1.25}
+html.m #toasts{top:6px}html.m .toast{font-size:12px;padding:4px 10px}
+html.m .bdg{font-size:14px;padding:2px 6px;border-width:1px}html.m .bdg small{font-size:9px}html.m .bdg .tg{font-size:9px}
+html.m .rtag{font-size:13px;padding:2px 6px;border-width:1px}
+html.m .stopb{font-size:13px;padding:9px 16px;margin-top:3px}
+html.m .pm{font-size:20px}
+html.m #zbtn,html.m #sbtn,html.m #pbtn,html.m #vbtn{right:6px;width:38px;height:38px;padding:0;font-size:0;line-height:38px;text-align:center;border-radius:10px}
+html.m #zbtn::before,html.m #sbtn::before,html.m #pbtn::before,html.m #vbtn::before{font-size:18px;line-height:38px}
+html.m #vbtn{top:6px}html.m #vbtn::before{content:'🎥'}
+html.m #pbtn{top:48px}html.m #pbtn::before{content:'🚶'}
+html.m #zbtn{top:90px}html.m #zbtn::before{content:'⏸'}html.m body.pz #zbtn::before{content:'▶'}
+html.m #sbtn{top:132px}html.m #sbtn::before{content:'💾'}
+html.m #pausebox h2{font-size:28px}html.m #pausebox p{font-size:13px}
+html.m #ov{padding:4px}
+html.m .card{padding:8px 10px;border-radius:12px}
+html.m .btn{font-size:14px;padding:9px 12px}
+html.m .title{padding:0}html.m .title h1{font-size:26px}html.m .title p{font-size:12px;margin:2px 0 0}
+html.m .rules{grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+html.m .rule{padding:6px 8px;font-size:11px;line-height:1.25}
+html.m .dhead{margin-bottom:6px;gap:6px}html.m .plt{font-size:16px}html.m .today{display:none}
+html.m .dgrid{grid-template-columns:130px 1fr 235px;gap:6px}
+html.m .col{padding:6px}
+html.m .face{font-size:34px}html.m .nm{font-size:13px}html.m .sub{font-size:11px}
+html.m .bubble{font-size:11px;padding:5px 7px;margin-top:5px}
+html.m .radar{font-size:15px;padding:4px 6px;margin-top:5px}html.m .radar small{font-size:10px}
+html.m #ov{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+html.m .docs{gap:4px}
+html.m .doc{font-size:11px;padding:4px 7px;line-height:1.15}html.m .doc .dt{font-size:10px;margin-bottom:2px}html.m .doc dt{font-size:10px}
+html.m .doc.lic{padding-left:7px}html.m .doc.lic .ph{display:none}
+html.m .doc dl{gap:0 8px}
+html.m .acts .btn{font-size:12px;padding:8px 8px}
+html.m .log{max-height:110px}html.m .lg{font-size:11px;padding:4px 6px}
+html.m .checks{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px}
+html.m .chk{font-size:12px;padding:7px 7px}
+html.m .verdict{margin-top:6px;padding:6px 8px}
+html.m .kpis{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:5px;margin:6px 0}html.m .kpi b{font-size:16px}
+html.m .shop{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}
+html.m .item{padding:6px 8px}html.m .item h3{font-size:14px}html.m .item p{font-size:11px}
+html.m h1{font-size:22px}html.m h2{font-size:18px}
+@media(orientation:portrait){html.m #rot{display:flex}html.m body.norot #rot{display:none}}
 </style>
 </head>
 <body>
+<div id="rot"><div style="font-size:54px">📱↻</div><div>Поверните телефон горизонтально</div><div style="font-size:13px;color:#93a3c4">Игра рассчитана на альбомный режим: так видна дорога и помещаются окна проверки. Если поворот заблокирован, отключите блокировку ориентации в пункте управления.</div><button class="btn sec" id="rotok">Всё равно играть</button></div>
 <div id="app">
   <div class="lightbar"></div>
   <div id="hud">
@@ -163,7 +219,7 @@ h1,h2,h3{font-family:'Russo One',sans-serif;font-weight:400;margin:0}
 <script src="lib/RGBELoader.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/meshopt_decoder.js"></script>
-<script src="scene3d.js?v=130"></script>
+<script src="scene3d.js?v=131"></script>
 <script>
 'use strict';
 (()=>{
@@ -1136,7 +1192,9 @@ function renderFinal(){
 
 /* ================= update ================= */
 let paused=false;
-function setPause(v){paused=v;$('pausebox').style.display=v?'flex':'none';$('zbtn').textContent=v?'▶ Продолжить (Esc)':'⏸ Пауза (Esc)'}
+document.getElementById('rotok').addEventListener('click',()=>{document.body.classList.add('norot');window.dispatchEvent(new Event('resize'))});
+window.addEventListener('orientationchange',()=>setTimeout(()=>window.dispatchEvent(new Event('resize')),250));
+function setPause(v){paused=v;document.body.classList.toggle('pz',!!v);$('pausebox').style.display=v?'flex':'none';$('zbtn').textContent=v?'▶ Продолжить (Esc)':'⏸ Пауза (Esc)'}
 function togglePause(){if(G.state==='play')setPause(!paused)}
 function update(dt){
   if(!S)return;
