@@ -771,7 +771,8 @@ function renderTitle(){
   </div>
   ${sv?`<div class="row" style="margin-bottom:10px"><button class="btn green" data-act="resume" style="font-size:20px;padding:12px 28px">▶ Продолжить карьеру · смена ${sv.G.day} из ${NDAYS} · ${money(sv.G.cash)} · реп. ${Math.round(sv.G.rep)}</button></div>`:''}
   <div class="row" style="margin-bottom:10px"><button class="btn sec" data-act="autotog">${autoSel?'✅ Выявленные нарушения отмечаются автоматически':'✋ Режим «вручную»: ищи и отмечай нарушения сам'} <small style="opacity:.7">(нажми, чтобы переключить)</small></button></div>
-  <div class="row"><button class="btn" data-act="start" style="font-size:20px;padding:12px 28px">${sv?'🚓 Новая игра (сбросит сохранение)':'🚓 Заступить на службу'}</button></div>
+  <div class="row"><button class="btn" data-act="start" style="font-size:20px;padding:12px 28px">${sv?'🚓 Новая игра: трасса (сбросит сохранение)':'🚓 Заступить на трассу'}</button>
+  <button class="btn blue" data-act="startoffice" style="font-size:20px;padding:12px 28px">🏢 Начать в офисе</button></div>
   <p style="text-align:center;color:var(--mute);margin:12px 0 0">${best?'Лучший результат: <b style="color:var(--amber)">'+best+'</b> очков':'Пока нет рекордов — стань первым.'} · Звук: M</p></div>`);
 }
 function logLine(I,kind,text){I.log.unshift({kind,text})}
@@ -1029,6 +1030,7 @@ ov.addEventListener('click',e=>{
   const a=b.dataset.act,I=S&&S.cur;
   switch(a){
     case 'start':clearSave();startCareer();break;
+    case 'startoffice':clearSave();newGame();startOffice();break;
     case 'resume':resumeCareer();break;
     case 'tog':{sfx.click();const k=b.dataset.k;if(I.sel.has(k)){I.sel.delete(k);if(I.found.has(k))I.off.add(k)}else{I.sel.add(k);I.off.delete(k)}renderInspect();break}
     case 'autotog':{autoSel=!autoSel;safeSet('gai_auto',autoSel?'1':'0');sfx.click();
@@ -1151,7 +1153,7 @@ function renderReport(){
   const TABS=[['shop','🛒 Магазин'],['home','🏠 Семья'],['night','🌙 Ночь'],['assets','🏦 Имущество'],['links','🤝 Связи'],['career','🎖 Карьера']],curTab=G.tab||'shop';
   const tabBar=`<div class="row" style="justify-content:flex-start;gap:6px;margin:10px 0 8px;position:sticky;top:54px;z-index:1;background:var(--panel);padding:4px 0">${TABS.map(t=>`<button class="btn ${t[0]===curTab?'':'sec'}" style="padding:7px 12px" data-act="life" data-k="tab" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`;
   const tabBody=curTab==='home'?famBlock():curTab==='night'?nightBlock():curTab==='assets'?assetsBlock():curTab==='links'?linksBlock():curTab==='career'?careerBlock():`<h3>🛠 Снаряжение</h3><div class="shop">${gear}</div><h3>🍷 Жизнь, совесть и казино</h3><div class="shop">${serv}${casino}</div>`;
-  const locSel=`<div class="row" style="margin:12px 0 4px"><span style="color:var(--mute)">Куда завтра:</span><button class="btn ${(G.nextLoc||'road')==='road'?'':'sec'}" data-act="life" data-k="loc" data-id="road">🚓 Трасса (план, радар)</button><button class="btn ${G.nextLoc==='office'?'':'sec'}" data-act="life" data-k="loc" data-id="office">🏢 Офис (экзамены, номера, регистрации)</button></div>`;
+  const locSel=`<div class="row" style="margin:12px 0 4px"><span style="color:var(--mute)">📍 Где работаем завтра:</span><button class="btn ${(G.nextLoc||'road')==='road'?'':'sec'}" data-act="life" data-k="loc" data-id="road">🚓 Трасса (план, радар)</button><button class="btn ${G.nextLoc==='office'?'':'sec'}" data-act="life" data-k="loc" data-id="office">🏢 Офис (экзамены, номера, регистрации)</button></div>`;
   showOv(`<div class="card"><h2 style="color:var(--amber)">${R.office?'Офисный день':'Смена'} ${G.day} завершена · ${DAYSN[todayD().getDay()]} ${fdate(todayD())}</h2>
   <p style="color:${R.fail?'#fca5a5':'#86efac'}">${R.office?(R.fail?'Слишком много ошибок: выговор, премия вдвое меньше, −8 к репутации.':'Офисный день закрыт: клиентов обслужено — '+S.protocols+'.'):R.fail?'План не выполнен: оформлено '+S.protocols+' из '+S.plan+'. Выговор, премия вдвое меньше, −8 к репутации.':'План выполнен: '+S.protocols+' из '+S.plan+'. Начальство довольно.'}</p>
   <div class="kpis">
@@ -1165,7 +1167,7 @@ function renderReport(){
   <div class="kpis" style="position:sticky;top:0;z-index:2;background:var(--panel);padding:6px 0">
    <div class="kpi"><b>${money(G.cash)}</b><small>в кассе</small></div><div class="kpi"><b>${G.rep}</b><small>репутация</small></div>
    <div class="kpi"><b>${G.susp}%</b><small>подозрение УСБ</small></div><div class="kpi"><b>❤ ${G.love}</b><small>личная жизнь</small></div><div class="kpi"><b>${G.status}</b><small>статус</small></div><div class="kpi"><b>${RANKS[LF().rank].sh}</b><small>звание</small></div>${LF().married?`<div class="kpi"><b>💍 ${Math.round(LF().wife)}</b><small>семья</small></div>`:''}</div>
-  ${tabBar}${tabBody}${G.day<NDAYS?locSel:''}
+  ${G.day<NDAYS?locSel:''}${tabBar}${tabBody}${G.day<NDAYS?locSel:''}
   <div class="row"><button class="btn" data-act="next">${G.day>=NDAYS?'🏁 Итоги карьеры':'▶ Следующая смена'}</button></div></div>`);
 }
 function gameOver(reason){clearSave();G.state='over';S.over=reason;S.cur=null;S.pulling=null;render()}
