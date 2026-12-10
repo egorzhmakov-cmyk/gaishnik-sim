@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Симулятор ГАИшника</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Russo+One&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{--bg:#070b14;--panel:#111a2e;--panel2:#18233d;--line:#2a3a5e;--ink:#e8eefc;--mute:#93a3c4;--amber:#ffb703;--blue:#3b82f6;--red:#ef4444;--green:#22c55e}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(1200px 600px at 50% -10%,#16254a,#070b14);color:var(--ink);font-family:'Roboto Condensed','Arial Narrow',system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;font-size:16px}
+#app{width:min(1180px,100vw);padding:10px 10px 24px}
+.lightbar{height:4px;border-radius:4px;margin-bottom:8px;background:linear-gradient(90deg,#ef4444 0 25%,#3b82f6 25% 50%,#ef4444 50% 75%,#3b82f6 75%);background-size:200% 100%;animation:lb 1s steps(2) infinite}
+@keyframes lb{to{background-position:100% 0}}
+#hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px;margin-bottom:8px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 10px;min-width:0}
+.chip small{display:block;color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.chip b{font-family:'Russo One',sans-serif;font-weight:400;font-size:18px;white-space:nowrap}
+.bar{height:5px;background:#0b1224;border-radius:3px;margin-top:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--amber);width:0;transition:width .25s}
+#mute{cursor:pointer;user-select:none}
+#stage{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px #000a;border:1px solid var(--line);background:#0a0f1c;line-height:0}
+canvas{width:100%;display:block;cursor:crosshair}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;line-height:1.1}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;text-shadow:0 1px 3px #000}
+.bdg{background:#0b1224ee;border:2px solid var(--green);color:var(--green);border-radius:10px;padding:3px 10px;font-size:20px;font-family:'Russo One';text-align:center}
+.bdg small{display:block;font-family:'Roboto Condensed';font-size:12px;color:#ffd166;animation:bl 1s infinite}
+.bdg .tg{display:inline-block;background:#7f1d1d;color:#fff;font-size:11px;border-radius:5px;padding:1px 6px;margin:2px 2px 0;font-family:'Roboto Condensed'}
+@keyframes bl{50%{opacity:.35}}
+.pm{display:inline-block;font-size:26px;animation:bob 1s ease-in-out infinite;filter:drop-shadow(0 2px 3px #000)}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.fl{font-size:20px;animation:fup 1.6s forwards}
+@keyframes fup{to{opacity:0;margin-top:-50px}}
+.arr{color:#fca5a5;font-size:16px}
+.stopb{pointer-events:auto;cursor:pointer;display:block;margin:4px auto 0;font:inherit;font-weight:700;font-size:14px;color:#fff;background:#dc2626;border:0;border-radius:8px;padding:5px 12px;box-shadow:0 2px 8px #000a}
+.stopb:hover{background:#ef4444}
+.rtag{background:#0b1224f0;border:2px solid #ef4444;color:#fca5a5;border-radius:10px;padding:3px 8px;font-size:17px;font-family:'Russo One';text-align:center;animation:pl2 1s infinite}
+@keyframes pl2{50%{box-shadow:0 0 14px #ef4444aa}}
+#radarbox{position:absolute;left:10px;top:10px;min-width:200px;background:#0b1224dd;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.3;pointer-events:none}
+#radarbox b{color:var(--amber)}#radarbox .rl{display:flex;justify-content:space-between;gap:10px}#radarbox .rl i{color:#fca5a5;font-style:normal}#radarbox .rl.gone{opacity:.45}#radarbox .rl.go{pointer-events:auto;cursor:pointer;background:#3a1015;border-radius:5px;padding:1px 4px;margin:1px 0}#radarbox .rl.go:hover{background:#7f1d1d}.stopb small{font-size:11px;opacity:.8}
+#toasts{position:absolute;top:10px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;line-height:1.2}
+.toast{background:#0b1224ee;border:1px solid var(--line);padding:7px 14px;border-radius:999px;font-size:15px;animation:tin .25s,tout .4s 2.4s forwards}
+.toast.bad{border-color:var(--red);color:#fecaca}.toast.good{border-color:var(--green);color:#bbf7d0}.toast.warn{border-color:var(--amber);color:#fde68a}
+@keyframes tin{from{transform:translateY(-8px);opacity:0}}@keyframes tout{to{opacity:0;transform:translateY(-6px)}}
+#tip{position:absolute;left:10px;bottom:8px;font-size:13px;color:#dbe6ff;background:#0b1224bb;padding:4px 10px;border-radius:8px;line-height:1.3;pointer-events:none}
+#pausebox{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#030610b0;text-align:center;z-index:5;pointer-events:none}
+#pausebox h2{font-size:44px;color:var(--amber)}#pausebox p{color:#dbe6ff}
+#zbtn{position:absolute;top:86px;right:10px;font-size:13px;padding:6px 10px;opacity:.92;line-height:1.2;z-index:6}
+#pbtn{position:absolute;top:48px;right:10px;font-size:13px;padding:6px 10px;opacity:.92;line-height:1.2}
+#vbtn{position:absolute;top:10px;right:10px;font-size:13px;padding:6px 10px;opacity:.92;line-height:1.2}
+#foot{color:var(--mute);font-size:12px;margin-top:8px;text-align:center}
+#nogl{display:none;padding:30px;line-height:1.4;color:#fca5a5}
+/* overlay */
+#ov{position:fixed;inset:0;background:#030610d0;display:none;overflow:auto;z-index:10;padding:16px;line-height:1.35}
+#ov.show{display:block}
+.card{max-width:980px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 20px 60px #000c}
+h1,h2,h3{font-family:'Russo One',sans-serif;font-weight:400;margin:0}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;color:#06101f;background:var(--amber);transition:.12s;font-size:16px}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none;filter:none}
+.btn.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.btn.red{background:var(--red);color:#fff}.btn.green{background:var(--green)}.btn.blue{background:var(--blue);color:#fff}.btn.pink{background:#f472b6}
+.title{text-align:center;padding:10px 0 4px}
+.title h1{font-size:clamp(30px,6vw,52px);letter-spacing:.02em;color:var(--amber);text-shadow:0 3px 0 #7a4a00}
+.title p{color:var(--mute);margin:6px 0 0}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:16px 0}
+.rule{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.rule b{color:var(--amber)}
+.sign{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:4px solid var(--red);background:#fff;color:#000;font-weight:700;font-size:14px;vertical-align:middle}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+.dhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.badge{background:var(--red);color:#fff;font-family:'Russo One';padding:3px 10px;border-radius:6px;font-size:14px}
+.plt{background:#fff;color:#111;border:2px solid #111;border-radius:6px;padding:1px 10px;font-weight:700;font-size:20px;letter-spacing:.06em}
+.today{margin-left:auto;color:var(--amber);font-weight:700}
+.dgrid{display:grid;grid-template-columns:200px 1fr 290px;gap:12px}
+@media(max-width:860px){.dgrid{grid-template-columns:1fr}}
+.col{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.face{font-size:64px;text-align:center;line-height:1.1}
+.nm{text-align:center;font-weight:700;font-size:18px}
+.sub{text-align:center;color:var(--mute);font-size:13px}
+.bubble{position:relative;background:#fff;color:#111;border-radius:12px;padding:8px 10px;margin-top:10px;font-size:14px;font-style:italic}
+.radar{margin-top:10px;background:#04120a;border:1px solid #14532d;color:#86efac;border-radius:10px;padding:6px 10px;font-family:'Russo One';font-size:20px;text-align:center}
+.radar small{display:block;font-family:inherit;font-size:12px;color:#9ad9b0}
+.radar.over{background:#1a0707;border-color:#7f1d1d;color:#fca5a5}
+.docs{display:flex;flex-direction:column;gap:8px}
+.doc{border-radius:10px;padding:8px 10px;color:#111;font-size:14px;position:relative}
+.doc .dt{font-weight:700;font-size:12px;letter-spacing:.08em;margin-bottom:4px}
+.doc dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:0}
+.doc dt{color:#445;font-size:12px}.doc dd{margin:0;font-weight:700}
+.doc.lic{background:linear-gradient(135deg,#dbeafe,#bfdbfe);padding-left:84px}
+.doc.lic .ph{position:absolute;left:8px;top:26px;width:66px;height:74px;background:#fff;border:1px solid #889;border-radius:4px;display:grid;place-items:center;font-size:44px}
+.doc.sts{background:linear-gradient(135deg,#ecfccb,#d9f99d)}
+.doc.os{background:linear-gradient(135deg,#ffe4e6,#fecdd3)}
+.doc.none{background:#1b2540;color:var(--mute);border:1px dashed var(--line);text-align:center}
+.acts{display:flex;flex-direction:column;gap:6px}
+.acts .btn{text-align:left;font-size:14px;padding:8px 10px}
+.acts .btn small{opacity:.75;font-weight:400}
+.log{margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:260px;overflow:auto;line-height:1.3}
+.lg{font-size:13px;padding:5px 8px;border-radius:8px;background:#0e1730;border-left:3px solid var(--blue)}
+.lg.ok{border-color:var(--green)}.lg.bad{border-color:var(--red);background:#2a1016}.lg.warn{border-color:var(--amber)}
+.verdict{margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:6px;margin:8px 0}
+.chk{display:flex;gap:8px;align-items:center;background:#0e1730;border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;font-size:13px;user-select:none}
+.chk:hover{border-color:var(--blue)}
+.chk .bx{width:16px;height:16px;border:2px solid var(--mute);border-radius:4px;flex:none}
+.chk.on{border-color:var(--amber);background:#2a2208}.chk.on .bx{background:var(--amber);border-color:var(--amber)}
+.chk.found{border-color:#ff7b00;background:#3a1d05;box-shadow:0 0 0 1px #ff7b00,0 0 14px #ff7b0066;animation:pl 1.6s ease-in-out infinite}
+.chk.found .bx{background:#ff7b00;border-color:#ff7b00}
+@keyframes pl{50%{box-shadow:0 0 0 1px #ffb703,0 0 22px #ffb703aa}}
+.chk .ct{flex:1}.chk .cf{color:var(--amber);white-space:nowrap}.chk .ar{color:var(--red);font-size:11px}
+.chk .fd{background:#ff7b00;color:#1a0a00;font-size:10px;border-radius:4px;padding:1px 5px;margin-left:4px;text-transform:uppercase;letter-spacing:.05em}
+.checks .btn{font-size:14px;text-align:left;padding:8px 10px}.checks .btn small{opacity:.75;font-weight:400}
+.vsum{color:var(--mute);font-size:14px}.vsum b{color:var(--amber)}
+.bribe{background:#2b1b05;border:1px solid #92400e;border-radius:12px;padding:12px;margin-top:10px}
+.res li{margin:5px 0}.res .good{color:#86efac}.res .bad{color:#fca5a5}.res .warn{color:#fde68a}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center}
+.kpi b{display:block;font-family:'Russo One';font-weight:400;font-size:22px;color:var(--amber)}.kpi small{color:var(--mute)}
+.shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:10px 0}
+.item{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.item h3{font-size:16px}.item p{color:var(--mute);font-size:13px;margin:4px 0 8px}
+.lvl{letter-spacing:3px;color:var(--amber)}
+.ach{display:inline-block;background:#2a2208;border:1px solid var(--amber);color:#fde68a;border-radius:999px;padding:3px 10px;margin:3px;font-size:13px}
+.ach.no{background:#141c30;border-color:var(--line);color:var(--mute)}
+@media(max-width:700px){#hud{grid-template-columns:repeat(3,1fr)}.chip b{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="lightbar"></div>
+  <div id="hud">
+    <div class="chip"><small>Смена</small><b id="hDay">—</b></div>
+    <div class="chip"><small>Время</small><b id="hTime">09:00</b><div class="bar"><i id="hTimeBar"></i></div></div>
+    <div class="chip"><small>Репутация</small><b id="hRep">70</b><div class="bar"><i id="hRepBar" style="background:var(--green)"></i></div></div>
+    <div class="chip"><small>План смены</small><b id="hPlan">0 / 6</b><div class="bar"><i id="hPlanBar" style="background:var(--blue)"></i></div></div>
+    <div class="chip"><small>Касса</small><b id="hCash">0 ₽</b></div>
+    <div class="chip" id="mute" title="Звук (M)"><small>Алкотестер · звук</small><b><span id="hAlco">4</span> 🍺 · <span id="hSnd">🔊</span></b></div>
+    <div class="chip"><small>Подозрение УСБ</small><b id="hSusp">0%</b><div class="bar"><i id="hSuspBar" style="background:var(--red)"></i></div></div>
+    <div class="chip"><small>Личная жизнь</small><b id="hLove">❤ 40</b><div class="bar"><i id="hLoveBar" style="background:#f472b6"></i></div></div>
+    <div class="chip"><small>Статус</small><b id="hStatus">0</b></div>
+  </div>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="labels"></div>
+    <div id="toasts"></div>
+    <div id="radarbox"></div>
+    <div id="tip"></div>
+    <div id="pausebox"><div><h2>⏸ ПАУЗА</h2><p>Время остановлено. Нажмите Esc или кнопку, чтобы продолжить.</p></div></div>
+    <button id="zbtn" class="btn sec">⏸ Пауза (Esc)</button>
+    <button id="pbtn" class="btn sec">🚶 Люди: выкл (P)</button>
+    <button id="vbtn" class="btn sec">🎥 Камера: за спиной (V)</button>
+    <div id="nogl">Не удалось запустить WebGL. Откройте игру в современном браузере (Chrome, Edge, Safari, Firefox) с включённым аппаратным ускорением.</div>
+  </div>
+  <div id="foot">Сатирическая игра. Все персонажи и совпадения вымышлены. Нарушать ПДД в реальной жизни не рекомендуется — там ГАИшников не отключишь.</div>
+</div>
+<div id="ov"></div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/RGBELoader.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="lib/meshopt_decoder.js"></script>
+<script src="scene3d.js?v=130"></script>
+<script>
+'use strict';
+(()=>{
+/* ================= helpers ================= */
+const $=id=>document.getElementById(id);
+const cvs=$('c');
+const W=1000;
+const LIMIT=60,KMH=1.4,RADAR_X=200;
+const LANE_Y=[145,215,285,355],SHOULDER_Y=415,SHIFT_MIN=540;
+const rnd=(a,b)=>a+Math.random()*(b-a),rint=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)],chance=p=>Math.random()<p;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const money=n=>n.toLocaleString('ru-RU').replace(/ /g,' ')+' ₽';
+function wpick(o){let s=0;for(const k in o)s+=o[k].w;let r=Math.random()*s;for(const k in o){r-=o[k].w;if(r<=0)return k}return Object.keys(o)[0]}
+
+/* ================= audio ================= */
+let AC=null,muted=false;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function tone(f,d=.12,type='sine',vol=.07,when=0,slide=0){
+  if(muted)return;const a=ac();if(!a)return;const t=a.currentTime+when;
+  const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.03);
+}
+const sfx={
+  beep(){tone(1800,.07,'square',.04);tone(2400,.07,'square',.04,.08)},
+  whistle(){for(let i=0;i<7;i++)tone(2500+(i%2)*300,.09,'sine',.06,i*.085)},
+  cash(){tone(1200,.1,'triangle',.07);tone(1800,.3,'triangle',.07,.1)},
+  bad(){tone(200,.35,'sawtooth',.06,0,-90)},
+  click(){tone(650,.04,'square',.025)},
+  stamp(){tone(140,.18,'square',.1,0,-70)},
+  siren(){tone(700,.5,'sawtooth',.025,0,500);tone(1200,.5,'sawtooth',.025,.5,-500)}
+};
+
+/* ================= data ================= */
+const TYPES={
+  sedan:{len:84,wid:40,w:30,names:['Lada Vesta','Lada Granta','Kia Rio','Hyundai Solaris','Skoda Octavia','Toyota Camry','ВАЗ-2107','ГАЗ-31105 «Волга»','Mercedes E200','BMW 520d','Skoda Rapid','Chery Arrizo 8']},
+  hatch:{len:72,wid:38,w:22,names:['Lada Kalina','Renault Sandero','VW Polo','Daewoo Matiz','Ford Focus','Lada Priora','ВАЗ-2109','Haval Jolion']},
+  suv:{len:92,wid:44,w:20,names:['Lada Niva','УАЗ Патриот','Toyota RAV4','Hyundai Creta','Kia Sportage','Nissan X-Trail','Toyota Land Cruiser','Haval H6']},
+  van:{len:108,wid:44,w:8,names:['ГАЗель Next','ГАЗель','Ford Transit','Mercedes Sprinter']},
+  truck:{len:150,wid:48,w:5,names:['КАМАЗ','МАЗ','Volvo FH','ГАЗон Next']},
+  bus:{len:158,wid:48,w:3,names:['ЛиАЗ','ПАЗ','МАЗ-103']},
+  taxi:{len:84,wid:40,w:8,names:['Такси · Kia Rio','Такси · Hyundai Solaris','Такси · Lada Vesta']}
+};
+const PSX=!/modern/.test(location.search);
+let COLORS=[{n:'Белый',c:'#e8e9ec'},{n:'Белый',c:'#e8e9ec'},{n:'Серебристый',c:'#b8bcc4'},{n:'Серебристый',c:'#b8bcc4'},{n:'Чёрный',c:'#23262c'},{n:'Чёрный',c:'#23262c'},{n:'Серый',c:'#6b717c'},{n:'Красный',c:'#b3261e'},{n:'Синий',c:'#2456a6'},{n:'Зелёный',c:'#2e7d4f'},{n:'Бежевый',c:'#c9b48a'},{n:'Оранжевый',c:'#d9822b'},{n:'Вишнёвый',c:'#6e1f2f'}];
+if(PSX){COLORS=[{n:'Серый',c:'#8d9097'},{n:'Серый',c:'#8d9097'},{n:'Серый',c:'#8d9097'},{n:'Жёлтый',c:'#e0b82a'},{n:'Красный',c:'#b3261e'},{n:'Синий',c:'#2456a6'},{n:'Зелёный',c:'#3e7d4f'},{n:'Баклажановый',c:'#4a2a4a'},{n:'Баклажановый',c:'#4a2a4a'}];
+  TYPES.sedan.names=['ВАЗ-2101'];TYPES.hatch.names=['ВАЗ-2105'];TYPES.suv.names=['УАЗ-469 «Бобик»','УАЗ-3151'];TYPES.van.names=['УАЗ-452 «Буханка»','УАЗ-3962'];TYPES.bus.names=['ЛиАЗ-677','ЛиАЗ-677М'];TYPES.truck.names=['КАМАЗ','МАЗ','ЗИЛ-130','ГАЗ-53']}
+function psxName(type,cn){const m={'Серый':'ВАЗ-2101','Жёлтый':'ВАЗ-2101','Красный':'ВАЗ-2106','Синий':'ВАЗ-2106','Зелёный':'ВАЗ-2105','Баклажановый':'ВАЗ-2105'}[cn]||'ВАЗ-2101';return type==='taxi'?'Такси · ВАЗ-2101':m}
+const MF=['Александр','Дмитрий','Сергей','Андрей','Алексей','Иван','Михаил','Николай','Виктор','Олег','Павел','Артём','Евгений','Игорь','Борис','Геннадий','Тимур','Руслан','Фёдор','Анатолий'];
+const FF=['Анна','Мария','Елена','Ольга','Наталья','Татьяна','Ирина','Светлана','Юлия','Екатерина','Алина','Галина','Людмила'];
+const SN=[['Иванов','Иванова'],['Петров','Петрова'],['Сидоров','Сидорова'],['Смирнов','Смирнова'],['Кузнецов','Кузнецова'],['Попов','Попова'],['Васильев','Васильева'],['Соколов','Соколова'],['Михайлов','Михайлова'],['Новиков','Новикова'],['Фёдоров','Фёдорова'],['Морозов','Морозова'],['Волков','Волкова'],['Зайцев','Зайцева'],['Лебедев','Лебедева'],['Козлов','Козлова'],['Павлов','Павлова'],['Орлов','Орлова'],['Белов','Белова'],['Громов','Громова']];
+const FACE_M=['👨','🧔','👴','👱‍♂️','👨‍🦰','👨‍🦳','🧑‍🦱','👨‍🦲'],FACE_F=['👩','👵','👱‍♀️','👩‍🦰','👩‍🦳','👩‍🦱'];
+const PL='АВЕКМНОРСТУХ',REG=['77','99','177','50','78','16','52','63','23','02','66','74','24','197','799'];
+const VIOL={
+  speed:{t:'Превышение скорости',fine:0},
+  lic_exp:{t:'Просроченное водительское удостоверение',fine:5000,major:1},
+  lic_none:{t:'Нет при себе водительского удостоверения',fine:500},
+  lic_dep:{t:'Езда лишённым прав (по базе)',fine:30000,major:1,arrest:1},
+  lic_fake:{t:'Поддельное водительское удостоверение',fine:5000,major:1,arrest:1,bonus:2000},
+  osago_none:{t:'Нет действующего полиса ОСАГО',fine:800},
+  osago_drv:{t:'Водитель не вписан в полис ОСАГО',fine:500},
+  drunk:{t:'Управление в состоянии опьянения',fine:30000,major:1,arrest:1},
+  stolen:{t:'Транспортное средство в розыске (угон)',fine:0,major:1,arrest:1,bonus:3000},
+  drugs:{t:'Хранение наркотических веществ',fine:5000,major:1,arrest:1,bonus:5000},
+  contra:{t:'Контрафакт в багажнике (сигареты без акциза)',fine:5000,bonus:1000},
+  plate:{t:'Номер на кузове не совпадает с документами',fine:5000},
+  dirty:{t:'Нечитаемые (заляпанные) номера',fine:5000},
+  tint:{t:'Запрещённая тонировка',fine:1500},
+  light:{t:'Неисправные световые приборы',fine:500},
+  belt:{t:'Не пристёгнут ремень безопасности',fine:1000},
+  kidseat:{t:'Ребёнок в салоне без детского кресла',fine:3000},
+  tires:{t:'Лысая резина (зимой, между прочим)',fine:500},
+  nokit:{t:'Нет аптечки / огнетушителя',fine:500},
+  overload:{t:'Перегруз транспортного средства',fine:5000},
+  taxilic:{t:'Такси без разрешения (лицензии)',fine:5000}
+};
+const ORDER=['speed','lic_exp','lic_none','lic_dep','lic_fake','osago_none','osago_drv','drunk','stolen','drugs','contra','plate','dirty','tint','light','belt','kidseat','tires','nokit','overload','taxilic'];
+const MISSED_STORY={
+  drunk:'Пьяный водитель уехал — через 15 минут ДТП на соседней улице. Начальство в ярости.',
+  stolen:'Угнанная машина ушла из-под носа. Хозяин подал жалобу на бездействие.',
+  lic_dep:'Лишённый прав водитель покатил дальше как ни в чём не бывало.',
+  lic_fake:'Поддельные права остались у водителя. Подделку не заметили.',
+  lic_exp:'Права просрочены, а ты этого не заметил. Невнимательно.',
+  drugs:'Свёрток с порошком уехал вместе с водителем. Всплывёт позже — и не в вашу пользу.'
+};
+const PLAN=[6,8,10,12,14];
+const SHOP=[
+  {id:'tablet',icon:'📱',name:'Служебный планшет «Паутина»',max:2,price:[2500,5000],desc:['Над машиной на радаре видно: нет ли у неё ОСАГО.','Плюс: метки «розыск» и «лишён прав» прямо на радаре.']},
+  {id:'alco',icon:'🍺',name:'Запас мундштуков для алкотестера',max:3,price:[1500,2000,2500],desc:['+3 проверки на смену.','+3 проверки на смену.','+3 проверки на смену.']},
+  {id:'thermos',icon:'🫖',name:'Термос с чаем и бутерброды',max:2,price:[3000,4500],desc:['Работаешь быстрее: −20% времени на любые действия.','Ещё быстрее: −40% времени на действия.']},
+  {id:'jam',icon:'📡',name:'«Глушилка» для видеорегистраторов',max:2,price:[6000,12000],desc:['«Подброс» срывается реже на 10 п.п. Разумеется, «для защиты от помех».','Ещё на 10 п.п. меньше шансов, что вас снимут.']}
+];
+const LUXE=[
+  {id:'watch',i:'⌚',n:'Часы «Rolex» (почти настоящие)',p:12000,st:8},
+  {id:'corgi',i:'🐕',n:'Породистый корги',p:5000,st:3},
+  {id:'flat',i:'🏠',n:'Квартира в новостройке',p:40000,st:15},
+  {id:'camry',i:'🚙',n:'Toyota Camry «с пробегом»',p:30000,st:12},
+  {id:'dacha',i:'🏡',n:'Дача с баней, 12 соток',p:70000,st:25},
+  {id:'cottage',i:'🏰',n:'Коттедж с трёхметровым забором',p:150000,st:45},
+  {id:'gelik',i:'🚘',n:'Чёрный «Гелик»',p:200000,st:55},
+  {id:'yacht',i:'🛥',n:'Яхта «Хозяин трассы»',p:400000,st:90}];
+const SERV=[
+  {id:'date',i:'🍷',n:'Ужин в ресторане',p:3000,d:'Личная жизнь +15',fx(){G.love=clamp(G.love+15,0,100)}},
+  {id:'trip',i:'🏖',n:'Отпуск в Сочи',p:9000,d:'Личная жизнь +30, подозрение УСБ −10',fx(){G.love=clamp(G.love+30,0,100);G.susp=clamp(G.susp-10,0,100)}},
+  {id:'lawyer',i:'⚖',n:'Знакомый адвокат',p:6000,d:'Подозрение УСБ −30',fx(){G.susp=clamp(G.susp-30,0,100)}},
+  {id:'boss',i:'🎁',n:'«Занести» начальнику',p:8000,d:'Репутация +12',fx(){G.rep=clamp(G.rep+12,0,100)}},
+  {id:'charity',i:'🐾',n:'Пожертвование в приют',p:3000,d:'Репутация +6, совесть чище',fx(){G.rep=clamp(G.rep+6,0,100);G.career.charity++}}];
+const FLIRT=[
+  {i:'🍷',t:'Ужин при свечах',o:'А давайте я вас сначала угощу ужином? Знаю одно местечко… со свечами.',s:'Ужин удался: свечи, вино, долгие взгляды. Протокол как-то сам остался в бардачке.',m:'Официант оказался двоюродным братом вашего начальника.'},
+  {i:'💃',t:'Урок танго',o:'Я преподаю танго. Один частный урок — и про штраф забудем?',s:'Танго до утра. Ноги гудят, душа поёт, штраф «потерялся».',m:'На уроке подвернули ногу — сняли на видео все соседи по студии.'},
+  {i:'🧖',t:'Сауна и «переговоры»',o:'Давайте обсудим всё в сауне? Веники, чай, никаких бумажек.',s:'Переговоры в сауне затянулись до ночи. Договорились обо всём. Остальное — за кадром.',m:'В соседней парилке отдыхал прокурор района.'},
+  {i:'📸',t:'Фотосессия «в форме»',o:'Я фотограф. Давайте устроим вам эффектную фотосессию в форме? Бесплатно.',s:'Снимки получились эффектными. Лучше бы их никто не видел. Протокол — тоже.',m:'Фотографии утекли в общий чат отдела.'},
+  {i:'🍰',t:'Чай с вареньем',o:'А зайдёте ко мне на чай с вареньем? Домашним… и не только.',s:'Зашли на чай — вышли под утро. Про варенье — молчок.',m:'Выяснилось, что «хозяйка» — жена вашего коллеги.'},
+  {i:'🏨',t:'Номер «для обсуждения»',o:'Тут рядом отель. Там и обсудим всё… по-взрослому.',s:'Дальнейшее — за кадром. Цензура. Занавес.',m:'В лобби вас заметила собственная тёща.'},
+  {i:'🎤',t:'Караоке-дуэт',o:'Если споёте со мной «Районы-кварталы» — штрафа не будет!',s:'Спели дуэтом так, что соседи вызвали… вашу же службу.',m:'Запись дуэта набрала миллион просмотров. Начальство в курсе.'},
+  {i:'🔥',t:'Костёр и глинтвейн',o:'Поехали на дачу, там костёр и глинтвейн. Расслабитесь!',s:'Костёр, глинтвейн, звёзды. До утра ни одного нарушения.',m:'Дача оказалась соседней с дачей генерала.'},
+  {i:'💌',t:'Свидание в субботу',o:'Дайте номер телефона — и в субботу идём в кино. А штраф… ну вы поняли.',s:'Суббота удалась. Сообщения в мессенджере приходят до сих пор.',m:'Номер на самом деле принадлежал вашей бывшей.'},
+  {i:'🍾',t:'VIP-вечеринка',o:'Приезжайте вечером в клуб, у меня там столик. Вы нравитесь мне больше, чем протокол.',s:'Вечеринка до рассвета. Утром вы не помните ни штраф, ни как добрались домой.',m:'Кто-то выложил сторис с вами в форме и в конфетти.'},
+  {i:'🛥',t:'Прогулка на яхте',o:'Хотите покататься на яхте? Закат, шампанское… протокол подождёт.',s:'Закат, шампанское, лёгкая качка. Протокол утонул, никто не в претензии.',m:'Яхта оказалась чужой, а владелец вернулся раньше срока.'},
+  {i:'💆',t:'Массаж «с чаем»',o:'Приходите ко мне на массаж — и не будем портить друг другу день.',s:'Массаж, чай и неспешная беседа. Остальное — за кадром.',m:'Забыли выключить трансляцию в соцсетях.'}];
+const FLIRT_F=[
+  {i:'💋',t:'«Расплачусь по-женски»',o:'Командир, а может, договоримся по-женски? Я не жадная… Отблагодарю прямо сейчас, на заднем сиденье.',s:'Благодарность была бурной. Стёкла запотели так, что патрульная машина тоже слегка покраснела. Остальное — за кадром.',m:'Мимо проезжал соседний наряд и посигналил вам. Три раза. Громко.'},
+  {i:'🥂',t:'Шампанское и сюрприз',o:'У меня дома шампанское и… сюрприз. Приезжайте после смены, останетесь довольны.',s:'Сюрприз был. Шампанское тоже. Утром — головная боль и улыбка. Подробности вырезала цензура.',m:'«Сюрприз» оказался днём рождения свекрови.'},
+  {i:'🛁',t:'Ванна с пеной',o:'Вы, наверное, устали на морозе? У меня дома горячая ванна с пеной. Двоим места хватит.',s:'Ванна, пена, свечи. Про штраф вспомнили только в обед. Остальное — за кадром.',m:'Муж вернулся из командировки на сутки раньше.'},
+  {i:'👠',t:'Каблуки и разговор по душам',o:'Давайте не будем портить вечер бумажками… У меня дома есть повод его украсить.',s:'Вечер был украшен до самого рассвета. Протокол так и не нашёлся — ни утром, ни потом.',m:'Подруга из соседней квартиры всё сфотографировала в глазок.'},
+  {i:'🍓',t:'Клубника со взбитыми сливками',o:'Хотите клубнику со сливками? Не обязательно из вазочки…',s:'Клубнику съели, сливки — тоже. Остальное — за кадром, а то нам и так нельзя.',m:'Выяснилось, что у «поставщицы» на вас компромат.'}];
+const DAYSN=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+const BASE_DATE=new Date(2026,11,10);
+
+/* ================= game state ================= */
+let G,S,mouse={x:-999,y:-999},UID=0,last=0;
+function newGame(){
+  G={state:'title',day:1,rep:70,cash:0,susp:0,love:40,status:0,owned:{},up:{tablet:0,alco:0,thermos:0,jam:0},
+     career:{protocols:0,fines:0,drunk:0,stolen:0,dep:0,fake:0,drugs:0,bribes:0,refused:0,falseAcc:0,amb:0,vip:0,missedMajor:0,stops:0,planted:0,plantFail:0,framed:0,pocketed:0,loot:0,flirts:0,charity:0,gambled:0,peds:0,saved:0}};
+}
+const todayD=()=>{const d=new Date(BASE_DATE);d.setDate(d.getDate()+G.day-1);return d};
+const addDays=(d,n)=>{const r=new Date(d);r.setDate(r.getDate()+n);return r};
+const fdate=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();
+function newShift(demo){
+  S={demo,clock:0,radar:{checked:0,hits:0,log:[]},radarFlash:0,colDone:0,col:[{id:1,x:.5,z:-64,tx:.5,tz:-64,yaw:Math.PI,cd:rnd(15,25),job:null,mode:"idle"},{id:2,x:.5,z:-60,tx:.5,tz:-60,yaw:Math.PI,cd:rnd(30,45),job:null,mode:"idle"}],cars:[],peds:[],pedT:rnd(6,12),sp:[rnd(0,1),rnd(0,1),rnd(0,1),rnd(0,1)],protocols:0,plan:PLAN[G.day-1],fines:0,bonus:0,bribeCash:0,
+     alco:4+3*G.up.alco,cur:null,pulling:null,sel:null,hover:null,floaters:[],anim:0,over:null,sirenT:0,
+     stats:{stops:0,ok:0,bad:0,missed:0},ending:false};
+  for(let i=0;i<70;i++)trafficStep(.1);
+}
+const timeCost=m=>m*(1-.2*G.up.thermos);
+function addMin(m){S.clock+=timeCost(m)}
+
+/* ================= people & cars ================= */
+function person(female,sn){sn=sn||pick(SN);return{female,sn,first:pick(female?FF:MF),last:sn[female?1:0]}}
+const pfull=p=>p.last+' '+p.first;
+function makePlate(){return pick(PL)+rint(1,9)+rint(0,9)+rint(0,9)+pick(PL)+pick(PL)+' '+pick(REG)}
+function mutatePlate(p){const a=p.split('');const i=pick([0,1,2,3,4,5]);if(i>=1&&i<=3){let d;do{d=String(rint(0,9))}while(d===a[i]);a[i]=d}else{let l;do{l=pick(PL)}while(l===a[i]);a[i]=l}return a.join('')}
+function obscure(p){const a=p.split('');[1,2,4,5].sort(()=>Math.random()-.5).slice(0,2).forEach(i=>a[i]='■');return a.join('')}
+function pickSpeed(){
+  const d=G.day-1,r=Math.random();
+  if(r<.12)return rnd(30,45);
+  if(r<.62-.01*d)return rnd(45,62);
+  if(r<.80-.01*d)return rnd(62,79);
+  if(r<.92-.02*d)return rnd(81,98);
+  return rnd(98,115);
+}
+function makeCar(lane,opts={}){
+  const dir=lane<2?-1:1;
+  const type=opts.type||wpick(TYPES);const T=TYPES[type];
+  let col=type==='taxi'?{n:'Жёлтый',c:'#f2c200'}:type==='bus'?pick([{n:'Жёлтый',c:'#e0b400'},{n:'Красный',c:'#b3261e'}]):pick(COLORS);
+  if(type==='truck')col=pick([{n:'Синий',c:'#2456a6'},{n:'Красный',c:'#b3261e'},{n:'Белый',c:'#e8e9ec'},{n:'Оранжевый',c:'#d9822b'}]);
+  if(opts.color)col=opts.color;
+  const c={id:++UID,lane,dir,type,len:T.len,wid:T.wid,model:opts.model||pick(T.names),color:col.c,colorName:col.n,
+    x:dir>0?-T.len/2-20:W+T.len/2+20,y:LANE_Y[lane],v:0,vd:0,state:'drive',kind:opts.kind||'normal',cool:0,phase:Math.random()*6.28,t:0,wob:0,rot:0,braking:false,signal:null,alpha:1,tarpCol:pick(['#2c5aa0','#3b7d4f','#8a7a5a','#6b2c2c'])};
+  if(PSX&&['sedan','hatch','taxi'].includes(type)&&!opts.model)c.model=psxName(type,col.n);
+  let vd=dir>0?pickSpeed():rnd(35,75);
+  if(type==='truck'||type==='bus')vd=Math.min(vd,rnd(45,68));
+  if(c.kind==='ambulance')vd=105;
+  if(c.kind==='vip')vd=96;
+  c.vd=vd;c.v=vd*KMH;
+  if(dir>0&&c.kind==='normal')genInfo(c);
+  return c;
+}
+function genInfo(c){
+  const day=G.day;const p=b=>Math.min(.5,b*(1+.14*(day-1)));
+  const V={};
+  V.tint=chance(p(.06));V.light=chance(p(.06));V.belt=chance(p(.09));V.dirty=chance(p(.035));V.tires=chance(p(.04));
+  V.lic_exp=chance(p(.06));V.lic_none=!V.lic_exp&&chance(p(.05));
+  V.lic_dep=!V.lic_none&&!V.lic_exp&&chance(p(.025));V.lic_fake=!V.lic_none&&!V.lic_exp&&!V.lic_dep&&chance(p(.025));
+  V.osago_none=chance(p(.06));V.osago_drv=!V.osago_none&&chance(p(.05));
+  V.drunk=chance(p(.045));V.stolen=chance(p(.025));V.plate=!V.stolen&&!V.dirty&&chance(p(.025));
+  V.kidseat=chance(p(.03));V.nokit=chance(p(.07));V.contra=chance(p(.03));V.drugs=chance(p(.02));
+  V.overload=['van','truck','bus'].includes(c.type)&&chance(p(.14));V.taxilic=c.type==='taxi'&&chance(.3);
+  const today=todayD();
+  const female=chance(.3);const drv=person(female);const face=pick(female?FACE_F:FACE_M);
+  const plate=makePlate();
+  const born=rint(1960,2005);
+  let lic=null;
+  if(!V.lic_none){
+    let fface=face;if(V.lic_fake){do{fface=pick(female?FACE_F:FACE_M)}while(fface===face)}
+    lic={name:pfull(drv),born:fdate(new Date(born,rint(0,11),rint(1,28))),num:'77 '+rint(10,99)+' '+rint(100000,999999),
+      exp:V.lic_exp?addDays(today,-rint(2,400)):addDays(today,rint(120,3000)),face:fface,cat:pick(['B, B1','B, B1, M','B, C','B, B1, M']) };
+    if(V.lic_exp&&day>=3&&chance(.3))lic.exp=addDays(today,-1);
+  }
+  let owner;
+  if(V.stolen){const other=SN.filter(s=>s!==drv.sn);owner=person(chance(.4),pick(other))}
+  else if(chance(.75))owner=drv;
+  else owner=person(!female&&chance(.7),drv.sn);
+  const stsPlate=V.plate?mutatePlate(plate):plate;
+  const sts={plate:stsPlate,model:c.model.replace('Такси · ',''),color:c.colorName,owner:pfull(owner),year:rint(2005,2025)};
+  let os=null;
+  if(!V.osago_none||chance(.5)){
+    const expired=V.osago_none;
+    let drivers;
+    if(V.osago_drv){const o1=person(chance(.4)),o2=person(chance(.4));drivers=chance(.5)?[pfull(o1)]:[pfull(o1),pfull(o2)]}
+    else drivers=chance(.6)||V.stolen?'any':[pfull(drv)].concat(chance(.5)?[pfull(owner)]:[]);
+    os={plate:stsPlate,until:expired?addDays(today,-rint(1,60)):addDays(today,rint(20,330)),drivers,num:'ТТТ '+rint(1000000000,9999999999)};
+  }
+  const hasV=Object.keys(V).some(k=>V[k]);
+  c.info={V,drv,face,born,plate,plateShown:V.dirty?obscure(plate):plate,lic,sts,os,owner,mood:chance(.25)?'нервничает':'спокоен'};
+  c.plate=plate;
+  c.vis={tint:V.tint,light:V.light,dirty:V.dirty,drunk:V.drunk};
+  c.bribeOffer=hasV&&chance(.4);
+  const night=S&&S.clock>300,age=2026-born;
+  c.flirt=(age<=58&&chance(night?.26:.14))?pick(female&&chance(.7)?FLIRT_F:FLIRT):null;
+}
+function truthOf(c){const t=ORDER.filter(k=>k!=='speed'&&c.info.V[k]);if(c.measured-LIMIT>20)t.unshift('speed');return t}
+function speedFine(kmh){const m=kmh-LIMIT;return m<=20?0:m<=40?500:m<=60?1000:m<=80?2000:5000}
+const fineOf=(k,c)=>k==='speed'?speedFine(c.measured):VIOL[k].fine;
+
+/* ================= traffic ================= */
+function stopCarNPC(c,col){
+  const tx=clamp(c.x+c.v*1.8+40,330,470);let D=clamp(tx-c.x,c.v*.6,c.v*3.2);
+  c.npc=true;c.state="pulling";c.pt=0;c.T=clamp(2*D/c.v,1.2,3.6);c.x0=c.x;c.y0=c.y;c.v0=c.v;c.lane=3;c.signal="R";col.job=c;col.mode="work";
+}
+function npcDone(c){S.colDone=(S.colDone||0)+1;S.fines+=rint(1000,2500);const bonus=S.colDone%2===0;if(bonus){S.protocols++;G.career.protocols++}if(G.state==="play")toast(bonus?"👮 Коллеги оформили ещё одного: +1 в план":"👮 Коллега оформил нарушителя","good")}
+function updateColleagues(dt){
+  const W3=(x)=>(x-860)*.11;
+  for(const col of S.col){
+    col.cd-=dt;
+    if(col.job){const c=col.job;
+      if(!S.cars.includes(c)||(c.state!=="pulling"&&c.state!=="stopped")){col.job=null;col.mode="idle";col.cd=rnd(34,60);col.tx=.5;col.tz=col.id===1?-64:-60}
+      else{col.tx=.5;col.tz=W3(c.x)+.1;col.mode=c.state==="pulling"?"wave":"talk"}
+    }else if(col.cd<=0){
+      const cand=S.cars.filter(c=>c.dir>0&&c.state==="drive"&&c.kind==="normal"&&!c.npc&&c.x>60&&c.x<240&&c!==S.sel&&c.x+c.v*.6<400);
+      if(cand.length){const fl=cand.filter(c=>c.flag);const c=fl.length&&chance(.45)?fl[0]:(fl.length?null:pick(cand));if(c)stopCarNPC(c,col);else col.cd=3}
+      else col.cd=2;
+    }
+  }
+}
+function radarScan(c){
+  if(!S||S.demo)return;const k=Math.round(c.v/KMH);S.radar.checked++;
+  if(k-LIMIT>20){c.flag=true;c.measured=k;S.radar.hits++;S.radar.log.unshift({id:c.id,plate:c.plate,kmh:k});if(S.radar.log.length>5)S.radar.log.length=5;S.radarFlash=.3;if(G.state==='play')sfx.beep()}
+}
+function leader(c){let best=null,bd=1e9;for(const o of S.cars){if(o===c||o.lane!==c.lane||o.dir!==c.dir)continue;const d=(o.x-c.x)*c.dir;if(d>0&&d<bd){bd=d;best=o}}return best?{o:best,gap:bd-(best.len+c.len)/2}:null}
+function laneFree(lane,x,dir,len,margin){for(const o of S.cars){if(o.lane!==lane||o.dir!==dir)continue;if(Math.abs(o.x-x)<(o.len+len)/2+margin)return false}return true}
+function spawn(lane){
+  const dir=lane<2?-1:1,sx=dir>0?-110:W+110;
+  for(const c of S.cars)if(c.lane===lane&&Math.abs(c.x-sx)<260)return false;
+  let opts={};
+  if(lane>=2&&!S.demo){
+    const hasSp=S.cars.some(c=>c.kind!=='normal'&&c.dir>0);
+    if(!hasSp&&chance(.012+.003*G.day))opts={kind:'ambulance',type:'van',model:PSX?'УАЗ-452 «Скорая»':'ГАЗель Next',color:{n:'Белый',c:'#f4f5f7'}};
+    else if(!hasSp&&chance(.012+.003*G.day))opts={kind:'vip',type:'sedan',model:PSX?'ВАЗ-2105 (чёрная, с мигалкой)':'Mercedes E200',color:{n:'Чёрный',c:'#101114'}};
+  }
+  const c=makeCar(lane,opts);
+  if(lane>=2&&c.kind==='normal'){
+    if(c.vd>74)c.lane=2;else if(c.lane===2&&chance(.4)&&c.vd<50)c.lane=3;
+    c.y=LANE_Y[c.lane];
+  }
+  if(c.kind!=='normal')c.lane=2,c.y=LANE_Y[2];
+  if(!laneFree(c.lane,c.x,dir,c.len,150))return false;
+  S.cars.push(c);return true;
+}
+function trafficStep(dt){
+  S.anim+=dt;
+  const eg=[7.5,6.8,6.2,5.6,5.0][G.day-1];const gap=[6,5.5,eg,eg];
+  for(let l=0;l<4;l++){S.sp[l]-=dt;if(S.sp[l]<=0)S.sp[l]=spawn(l)?rnd(.6,1.5)*gap[l]:.35}
+  for(const c of S.cars)updateCar(c,dt);
+  resolveCollisions();
+  S.cars=S.cars.filter(c=>c.alpha>0&&c.x>-c.len-160&&c.x<W+c.len+260);
+}
+const ease=t=>t*t*(3-2*t);
+function resolveCollisions(){
+  const cs=S.cars,ctl=c=>c.state==='pulling'||c.state==='stopped'||c.state==='leave_wait'||c.state==='leaving'||c.state==='arrested';
+  for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){
+    const a=cs[i],b=cs[j];if(a.dir!==b.dir)continue;
+    const lx=(a.len+b.len)*.22,ly=(a.wid+b.wid)*.42,dx=b.x-a.x,dy=b.y-a.y;
+    if(Math.abs(dx)>=lx||Math.abs(dy)>=ly)continue;
+    if(ctl(a)&&ctl(b))continue;
+    let yl,ot;
+    if(ctl(a)){yl=b;ot=a}else if(ctl(b)){yl=a;ot=b}else if((a.x-b.x)*a.dir<0){yl=a;ot=b}else{yl=b;ot=a}
+    const pen=lx-Math.abs(dx),behind=(ot.x-yl.x)*yl.dir>=0;
+    if(behind){yl.x-=yl.dir*(pen+.5);yl.v=Math.min(yl.v,ot.v*.85);yl.braking=true}
+    else yl.x+=yl.dir*(pen+.5);
+  }
+  if(S.cop)for(const c of cs){if(c.dir<0)continue;const dx=c.x-S.cop.x,dy=c.y-S.cop.y;
+    if(Math.abs(dx)<c.len*.24+7&&Math.abs(dy)<c.wid*.42+7){c.x=S.cop.x+(dx>=0?1:-1)*(c.len*.24+8);if(c.state==='drive')c.v=Math.min(c.v,5)}}
+}
+function updateCar(c,dt){
+  c.t+=dt;
+  if(c.state==='drive'){
+    let target=c.vd*KMH;
+    const L=leader(c);
+    if(L){const safe=26+c.v*.38;if(L.gap<safe)target=Math.min(target,Math.max(0,L.o.v*clamp(L.gap/safe,0,1.1)));
+      if(L.gap<70&&L.o.v<c.vd*KMH-14&&c.cool<=0&&c.kind!=='ambulance'||(c.kind==='ambulance'&&L.gap<90&&c.cool<=0)){
+        const ol=c.lane^1;if(laneFree(ol,c.x,c.dir,c.len,70)&&!(ol===3&&S.cars.some(o=>o.state!=='drive'&&o.lane===3))){c.lane=ol;c.cool=3.5}}}
+    c.cool-=dt;
+    if(S.cop&&c.dir>0){const dxp=S.cop.x-c.x;if(Math.abs(S.cop.y-c.y)<c.wid*.42+16&&dxp>-c.len*.25&&dxp<c.len*.45+40+c.v*.5)target=0}
+    const acc=target>c.v?130:340;c.braking=target<c.v-6;
+    c.v+=clamp(target-c.v,-acc*dt,acc*dt);
+    c.x+=c.dir*c.v*dt;
+    c.y=lerp(c.y,LANE_Y[c.lane],Math.min(1,dt*3.2));
+    if(c.dir>0&&!c.scanned&&c.x>=RADAR_X&&c.kind==='normal'){c.scanned=true;radarScan(c)}
+    if(c.vis&&c.vis.drunk){c.wob=Math.sin(c.t*1.7+c.phase)*14;c.rot=Math.cos(c.t*1.7+c.phase)*.1}
+    c.signal=Math.abs(c.y-LANE_Y[c.lane])>3&&c.dir>0?(c.y<LANE_Y[c.lane]?'R':'L'):null;
+  }else if(c.state==='pulling'){
+    c.pt+=dt;const k=Math.min(1,c.pt/c.T);
+    c.x=c.x0+c.v0*c.T*(k-k*k/2);c.v=c.v0*(1-k);c.y=lerp(c.y0,SHOULDER_Y,ease(k));c.wob=lerp(c.wob,0,.2);c.rot=lerp(c.rot,0,.2);c.braking=true;c.signal='R';
+    if(k>.55)c.lane=4;
+    if(k>=1){c.state='stopped';c.v=0;c.braking=false;c.signal='H';c.t=0;if(c.npc)c.npcT=rnd(9,14);else onStopped(c)}
+  }else if(c.state==='stopped'){c.signal='H';c.braking=false;if(c.npc&&c.t>c.npcT){c.npc=false;c.handled=true;c.state='leave_wait';c.t=0;npcDone(c)}}
+  else if(c.state==='leave_wait'){
+    c.signal='L';c.braking=false;
+    let blocked=false;for(const o of S.cars){if(o===c||o.lane!==3||o.dir!==1)continue;if(o.x>c.x-c.len/2-o.len/2-210&&o.x<c.x+c.len/2+o.len/2+50)blocked=true}
+    if(!blocked||c.t>1){c.state='leaving';c.t=0;c.lane=3;c.v=0}
+  }else if(c.state==='leaving'){
+    c.signal='L';c.v=Math.min(c.v+110*dt,55*KMH);c.x+=c.v*dt;c.y=lerp(c.y,LANE_Y[3],Math.min(1,dt*2.4));
+    if(c.t>1.6&&Math.abs(c.y-LANE_Y[3])<3){c.state='drive';c.vd=rnd(45,60);c.signal=null;c.cool=2}
+  }else if(c.state==='arrested'){
+    c.signal='H';if(c.t>.6)c.alpha-=dt*1.6;
+  }
+}
+
+/* ================= interaction ================= */
+function toCanvas(e){const r=cvs.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+cvs.addEventListener('pointermove',e=>{mouse=toCanvas(e)});
+cvs.addEventListener('pointerleave',()=>{mouse={x:-999,y:-999}});
+cvs.addEventListener('click',e=>{ac();mouse=toCanvas(e);if(G.state!=='play'||paused)return;
+  const c=carAt(mouse);if(c){clickCar(c);return}
+  const p=Scene3D.pickPed(mouse.x,mouse.y,S.peds.filter(p=>p.state==='idle'));if(p)openPed(p)});
+window.addEventListener('keydown',e=>{
+  if(['m','M','ь','Ь'].includes(e.key)){toggleMute();return}
+  if(['v','V','м','М'].includes(e.key)){cycleView();return}
+  if(['p','P','з','З'].includes(e.key)){togglePeds();return}
+  if(e.key==='Escape'||e.key==='Pause'){e.preventDefault();togglePause();return}
+  if(e.code==='Space'&&G.state==='play'){e.preventDefault();if(paused)return;if(S.sel)stopCar(S.sel);else{const f=S.cars.filter(c=>c.flag&&canStop(c)).sort((a,b)=>b.x-a.x)[0];if(f)stopCar(f)}}
+});
+function carAt(m){return Scene3D.pickCar(m.x,m.y,S.cars,c=>c.state!=='arrested')}
+const canStop=c=>c.dir>0&&c.state==='drive'&&c.x>60&&c.x<1060;
+function clickCar(c){
+  if(c.dir<0){toast('Встречное направление — не наш участок.','warn');return}
+  if(c.state!=='drive')return;
+  if(S.sel===c){toast("Нажми кнопку «Остановить» над машиной или Пробел.","warn");return}
+  if(!c.flag)c.measured=Math.round(c.v/KMH);S.sel=c;sfx.beep();
+  toast("📡 "+c.measured+" км/ч"+(c.measured-LIMIT>20?" — превышение!":c.measured>LIMIT?" — в пределах допуска":" — в норме"),c.measured-LIMIT>20?"bad":"good");
+}
+function stopCar(c){
+  if(!canStop(c)){toast('Не успеть — машина уже слишком близко или далеко.','warn');S.sel=null;return}
+  if(S.pulling){toast('Дождись остановки текущей машины.','warn');return}
+  let tx=Math.max(790-c.len/2,c.x+c.v*.8+24);
+  for(const o of S.cars){if(o===c||!['pulling','stopped','arrested'].includes(o.state))continue;
+    if(Math.abs(o.x-tx)<(o.len+c.len)/2+30){const back=o.x-(o.len+c.len)/2-34;tx=back>=c.x+c.v*.5?back:o.x+(o.len+c.len)/2+34}}
+  let D=clamp(tx-c.x,c.v*.6,c.v*3.2);
+  if(tx<c.x+c.v*.5){toast('На обочине занято — подожди, пока она освободится.','warn');return}
+  sfx.whistle();S.sel=null;
+  if(c.kind==='ambulance'){
+    G.rep=clamp(G.rep-25,0,100);G.career.amb++;sfx.bad();
+    toast('🚑 Ты тормозишь СКОРУЮ с мигалкой! −25 к репутации','bad');floater(c.x,c.y,'−25 реп.','#fca5a5');
+    checkFired();return;
+  }
+  S.pulling=c;addMin(3);
+  c.state='pulling';c.pt=0;c.T=clamp(2*D/c.v,1.2,3.6);D=c.v*c.T/2;c.x0=c.x;c.y0=c.y;c.v0=c.v;c.lane=3;c.signal='R';
+}
+function onStopped(c){
+  G.career.stops++;S.stats.stops++;
+  if(c.kind==='vip'){G.state='inspect';S.cur={car:c,vip:true};render();return}
+  const I={car:c,log:[],sel:new Set(),found:new Set(),off:new Set(),did:{},stage:'main',bribeShown:false,result:null};
+  S.cur=I;G.state='inspect';
+  if(c.measured-LIMIT>20){reveal(I,'speed');logLine(I,'bad',`📡 Радар зафиксировал +${c.measured-LIMIT} км/ч — нарушение выявлено.`)}
+  render();
+}
+function reveal(I,k){if(I.found.has(k))return;I.found.add(k);if(!I.off.has(k))I.sel.add(k)}
+
+/* ================= pedestrians ================= */
+const PEDKINDS={
+  hooker:{icon:'🌙',name:'Девушка у обочины',face:'💄'},
+  drunk:{icon:'🍺',name:'Пьяный прохожий',face:'🥴'},
+  vendor:{icon:'🥟',name:'Торговка пирожками',face:'👵'},
+  granny:{icon:'👵',name:'Бабушка с сумками',face:'👵'},
+  tourist:{icon:'🎒',name:'Турист',face:'🧳'},
+  jaywalker:{icon:'🚶',name:'Спешащий пешеход',face:'🏃'}
+};
+function spawnPed(){
+  if(S.peds.length>=2)return;
+  const kinds=['drunk','vendor','granny','tourist','jaywalker'];
+  if(S.clock>240){kinds.push('hooker','hooker','hooker')}
+  const kind=pick(kinds);
+  const p={id:++UID,kind,state:'idle',x:rnd(-1.2,.1),z:rnd(-34,-9),vz:0,yaw:Math.PI/2,ph:0,life:rnd(45,80),docs:null};
+  if(kind==='hooker'){p.x=-.35;p.z=rnd(-26,-8)}
+  else if(kind==='vendor'){p.x=-1.8;p.z=rnd(-30,-10)}
+  else if(kind==='jaywalker'){p.x=.1}
+  else{p.vz=pick([-1,1])*rnd(.8,1.3);p.yaw=p.vz>0?0:Math.PI;p.x=rnd(-2.2,-.5);p.z=p.vz>0?rnd(-40,-30):rnd(-12,-6)}
+  S.peds.push(p);
+}
+function updatePeds(dt){
+  if(!pedsOn){if(S.peds.length)S.peds.length=0;return}
+  S.pedT-=dt;if(S.pedT<=0){S.pedT=rnd(16,32);spawnPed()}
+  for(const p of S.peds){
+    p.life-=dt;p.z+=p.vz*dt;
+    if(p.state==='leave'){p.vz=p.vz||(chance(.5)?1.5:-1.5);p.yaw=p.vz>0?0:Math.PI;p.leaveT=(p.leaveT||0)+dt}
+    if(p.state==='idle'&&p.life<=0){p.state='leave';p.vz=p.vz||(chance(.5)?1.4:-1.4)}
+  }
+  S.peds=S.peds.filter(p=>p.z>-70&&p.z<12&&!(p.state==='leave'&&p.leaveT>40));
+}
+function pedFx(r){
+  const K=G.career;addMin(r.min==null?4:r.min);
+  G.rep=clamp(G.rep+(r.rep||0),0,100);G.cash=Math.max(0,G.cash+(r.cash||0));G.love=clamp(G.love+(r.love||0),0,100);
+  if(r.susp)addSusp(r.susp);
+  if(r.plan){S.protocols+=r.plan;K.protocols+=r.plan;S.stats.ok+=1}
+  S.fines+=r.fines||0;S.bonus+=r.bonus||0;K.fines+=r.fines||0;
+  if(r.cash>0)S.bribeCash+=r.cash;
+  K.peds++;
+  if(r.cash>0||r.plan)sfx.cash();else if(r.rep<0)sfx.bad();
+  const inc=(r.cash||0)+(r.fines||0)+(r.bonus||0);
+  return {title:r.title,lines:r.lines,arrested:false,kpis:[[(r.rep>=0?'+':'')+(r.rep||0),'репутация'],[money(inc),'касса / штрафы'],['УСБ '+G.susp+'%','подозрение']]};
+}
+const L=(k,t)=>({k,t});
+const SCENES=['Дальнейшее — за кадром. Цензура. Занавес.','Договорились быстро и без лишних слов. Остальное — за кадром.','Патрульный автомобиль слегка покачивался. Стёкла запотели. Цензура.','Служебный разговор затянулся до рассвета. Подробности — только в рапортах, которых нет.'];
+const PEDMISHAP=['К патрульной подъехал сутенёр и очень недобро позвонил вашему начальнику.','Соседний наряд сфотографировал вас из машины и выложил в рабочий чат.','Оказалось, что «клиентку» ищут по ориентировке. Ориентировку вы тоже получали.','Жена/муж внезапно написали: «Ты где?» Телефон лежал на панели, экраном вверх.'];
+const PEDDEF={
+  hooker:{intro:'Девушка в короткой шубке и сапогах на каблуках курит у обочины. «Командир, не гоните — я просто жду подругу».',opts:[
+    {id:'docs',t:'📄 Проверить документы',min:1,info:true,run:(p)=>{p.docs=chance(.6)?'ok':'noreg';return p.docs==='ok'?[L('ok','Паспорт и регистрация в порядке. Имя в паспорте менее звучное, чем «Анжелика».')]:[L('bad','Регистрации нет, паспорт — «временный». Есть повод для отдельного протокола.')]}},
+    {id:'prot',t:'📝 Составить протокол (ст. 6.11 КоАП)',min:5,run:(p)=>{const f=p.docs==='noreg'?5000:2000;return{title:'Протокол составлен',rep:1,plan:1,fines:f,lines:[L('good','Занятие проституцией — штраф '+money(f)+'.'),L('warn','Девушка вздыхает: «Опять работать в ночь, чтобы платить штрафы».')]}}},
+    {id:'cover',t:'💵 Потребовать «крышу»',min:3,run:()=>{const c=rint(3000,8000);return{title:'«Крыша»',cash:c,rep:-5,susp:12,lines:[L('warn','Она молча протягивает '+money(c)+'. «В следующий раз — в два раза меньше, ладно?»'),L('bad','Это вымогательство. Хорошо, что УСБ сегодня не подслушивало.')]}}},
+    {id:'deal',t:'😏 Договориться «в служебном порядке»',min:15,run:()=>{const mis=chance(.25);const ls=[L('good','😏 '+pick(SCENES))];if(mis)ls.push(L('bad','💥 Неприятность: '+pick(PEDMISHAP)));return{title:'Договорились',love:20,rep:-8-(mis?8:0),susp:14+(mis?15:0),lines:ls.concat([L('warn','Это тоже коррупция, как ни крути.')])}}},
+    {id:'talk',t:'🤝 Поговорить по-человечески',min:8,run:()=>{if(chance(.35))return{title:'Дело о сутенёре',rep:12,plan:1,bonus:4000,love:3,saved:1,lines:[L('good','Оказалось, что девушку «пасёт» сутенёр: паспорт у него, деньги тоже.'),L('good','Вызвали наряд, сутенёра задержали. Девушку отвезли в безопасное место. Премия за раскрытие.')]};
+      const g=Math.min(G.cash,500);return{title:'Просто разговор',rep:3,cash:-g,lines:[L('info','Она рассказывает, что приехала из другого города на заработки и копит на учёбу сыну.'),L('good','Вы дали '+money(g)+' на проезд и телефон районной службы помощи.')]}}},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('info','Девушка благодарно кивнула. Через час мимо проедет другой наряд — с другими планами.')]})}]},
+  drunk:{intro:'Мужчина в расстёгнутой куртке качается у фонаря и поёт что-то из девяностых. На морозе ему, судя по всему, тепло.',opts:[
+    {id:'alco',t:'🍺 Дать подуть',min:2,info:true,run:()=>[L('bad','Алкотестер: '+(rnd(1.7,2.9)).toFixed(2)+' ‰. Это уже не опьянение, а образ жизни.')]},
+    {id:'vyt',t:'🚑 Сдать в медвытрезвитель',min:8,run:()=>({title:'Доставлен',rep:1,plan:1,fines:500,lines:[L('good','Протокол по ст. 20.21 КоАП, штраф 500 ₽. Человек будет жить.')]})},
+    {id:'home',t:'🏠 Довести до дома',min:9,run:()=>({title:'Дошли',rep:4,love:1,lines:[L('good','Довели до подъезда. Жена в дверях сказала «спасибо» таким тоном, что стало ясно: он ещё получит.')]})},
+    {id:'pock',t:'🔎 Проверить карманы «на предмет»',min:3,run:()=>{const c=rint(500,3500);G.career.pocketed++;return{title:'Карманы',cash:c,rep:-6,susp:8,lines:[L('warn','В карманах нашлось '+money(c)+'. «Для протокола» они оказались лишними.'),L('bad','Обшаривать пьяных — не лучший способ делать карьеру.')]}}},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('info','Мужчина допел куплет и пошёл дальше по прямой. Почти.')]})}]},
+  vendor:{intro:'Пожилая женщина продаёт горячие пирожки с капустой прямо у остановки. Разрешения, кажется, нет. Пирожки, кажется, божественные.',opts:[
+    {id:'fine',t:'📝 Штраф за торговлю в неположенном месте',min:5,run:()=>({title:'Протокол',rep:0,plan:1,fines:1000,lines:[L('good','Штраф 1000 ₽ (ст. 14.2 КоАП).'),L('warn','Женщина всплеснула руками: «Мне ж внуку на лекарства…».')]})},
+    {id:'take',t:'🥟 Конфисковать товар «на экспертизу»',min:3,run:()=>{const c=rint(200,800);return{title:'Конфискат',cash:c,rep:-3,susp:4,love:2,lines:[L('warn','Пирожки ушли «на экспертизу» прямо в вашу машину. Экспертиза показала: вкусно.'),L('info','Выручка по конфискату: '+money(c)+'.')]}}},
+    {id:'cut',t:'💵 Потребовать долю',min:3,run:()=>{const c=rint(1000,2500);return{title:'Доля',cash:c,rep:-4,susp:6,lines:[L('warn','«Крышевать» бабушку с пирожками. Как низко пали!'),L('warn','Доля — '+money(c)+'.')]}}},
+    {id:'buy',t:'😋 Купить пирожок',min:2,run:()=>({title:'Обед',cash:-50,rep:1,love:3,lines:[L('good','Пирожок за 50 ₽. Горячий, с хрустящей корочкой. Лучшее, что случилось за смену.')]})},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('info','Бабушка проводила вас взглядом с чуть заметной обидой.')]})}]},
+  granny:{intro:'Бабушка с тяжёлыми сумками стоит у края проезжей части и не решается перейти — машины несутся мимо.',opts:[
+    {id:'help',t:'🤝 Помочь перейти',min:5,run:()=>({title:'Перешли',rep:5,love:1,lines:[L('good','«Дай бог тебе здоровья!» — крикнула она вам вслед. Приятно.')]})},
+    {id:'ride',t:'🚓 Подвезти домой на патрульной',min:10,run:()=>({title:'Довезли',rep:8,love:2,lines:[L('good','Дома вас напоили чаем с вареньем и накормили так, что весь день вы не хотели есть.')]})},
+    {id:'ask',t:'🙄 Попросить «на чай» за помощь',min:3,run:()=>({title:'На чай',cash:100,rep:-10,susp:2,lines:[L('bad','Она дала 100 ₽ дрожащими руками. Соседи это видели. Позор.')]})},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,rep:-1,lines:[L('info','Бабушка вздохнула и пошла сама — через двадцать минут, когда уже совсем замёрзла.')]})}]},
+  tourist:{intro:'Турист с рюкзаком и картой в руках растерянно вертит головой. На вас смотрит как на последнюю надежду.',opts:[
+    {id:'help',t:'🗺 Объяснить дорогу',min:4,run:()=>({title:'Дорога',rep:3,love:2,lines:[L('good','Он благодарно улыбнулся и ушёл не туда. Но искренне.')]})},
+    {id:'docs',t:'📄 Проверить документы',min:2,info:true,run:(p)=>{p.docs=chance(.4)?'bad':'ok';return p.docs==='ok'?[L('ok','Виза и миграционная карта в порядке. Паспорт пахнет сыром — видимо, из чемодана.')]:[L('bad','Виза просрочена на три дня. Классика.')]}},
+    {id:'fine',t:'📝 Штраф за нарушение режима пребывания',min:5,run:(p)=>p.docs==='bad'?{title:'Штраф',rep:1,plan:1,fines:5000,lines:[L('good','Штраф 5000 ₽ (ст. 18.8 КоАП). Турист, кажется, не понял, но подписал.')]}:{title:'Жалоба',rep:-6,lines:[L('bad','Документы были в порядке (или вы их не проверили). Турист пожаловался в консульство. Вежливо, но обстоятельно.')]}},
+    {id:'shake',t:'💵 «Штраф за фото полиции»',min:3,run:()=>{const sc=chance(.25);return{title:'Развод',cash:3000,rep:-6-(sc?14:0),susp:10+(sc?10:0),lines:[L('warn','Турист заплатил '+money(3000)+', ничего не понимая.')].concat(sc?[L('bad','💥 Посольство в курсе. Телеканалы — тоже. Заголовок: «ДПС вымогает у иностранцев».')]:[])}}},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('info','Турист развёл руками и пошёл спрашивать дорогу у фонарного столба.')]})}]},
+  jaywalker:{intro:'Мужчина в пальто нетерпеливо смотрит на дорогу и ждёт, пока вы отвернётесь, чтобы рвануть наискосок.',opts:[
+    {id:'fine',t:'📝 Штраф 500 ₽ за переход в неположенном месте',min:4,run:()=>({title:'Протокол',rep:0,plan:1,fines:500,lines:[L('good','Штраф 500 ₽ (ст. 12.29 КоАП). Мужчина обещал больше так не делать. Врёт.')]})},
+    {id:'warn',t:'🗣 Объяснить правила',min:2,run:()=>({title:'Предупреждение',rep:2,lines:[L('good','Он кивнул и дошёл до перехода. Метров пятьсот пешком.')]})},
+    {id:'cof',t:'💵 Взять «на кофе»',min:2,run:()=>({title:'На кофе',cash:300,rep:-2,susp:4,lines:[L('warn','300 ₽ «на кофе». Кофе у автомата стоит 80 ₽, но кто считает.')]})},
+    {id:'pass',t:'🚶 Пройти мимо',min:0,run:()=>({title:'Прошёл мимо',min:0,lines:[L('info','Мужчина рванул через дорогу. Кто-то поспешно нажал на тормоз. Все живы.')]})}]}
+};
+function openPed(p){
+  if(S.pulling||G.state!=='play')return;
+  p.state='talk';p.vz=0;p.yaw=-Math.PI/2;
+  S.cur={ped:p,log:[],used:new Set(),stage:'main'};G.state='inspect';render();
+}
+function renderPed(){
+  const I=S.cur,p=I.ped,def=PEDDEF[p.kind],info=PEDKINDS[p.kind];
+  const shady=['cover','deal','pock','take','cut','ask','shake','cof'];
+  const btns=def.opts.map(o=>`<button class="btn ${o.id==='pass'?'sec':o.info?'blue':(shady.includes(o.id)?'red':'')}" data-act="pedopt" data-id="${o.id}" ${I.used.has(o.id)?'disabled':''}>${o.t}${o.min?` <small>+${timeCost(o.min).toFixed(1).replace('.0','')} мин</small>`:''}</button>`).join('');
+  showOv(`<div class="card" style="max-width:760px"><div class="dhead"><span class="badge" style="background:#7c3aed">ВСТРЕЧА</span><b style="font-size:18px">${info.name}</b><span class="today">${clockStr()}</span></div>
+  <div class="dgrid" style="grid-template-columns:170px 1fr"><div class="col"><div class="face">${info.face}</div><div class="sub">${info.name}</div></div>
+  <div class="col"><div class="bubble" style="margin:0 0 10px">${def.intro}</div><div class="acts">${btns}</div>
+  <div class="log">${I.log.map(l=>`<div class="lg ${l.kind}">${l.text}</div>`).join('')}</div></div></div></div>`);
+}
+function pedAct(id){
+  const I=S.cur,p=I.ped,def=PEDDEF[p.kind],o=def.opts.find(x=>x.id===id);if(!o)return;
+  sfx.click();
+  if(o.info){I.used.add(id);addMin(o.min);o.run(p).forEach(l=>logLine(I,l.k,l.t));renderPed();return}
+  const r=o.run(p);if(r.min==null)r.min=o.min;
+  if(r.rep==null)r.rep=0;
+  if(r.saved)G.career.saved++;
+  I.result=pedFx(r);I.stage='result';
+  if(G.rep<=10&&!S.over)S.over='fired';
+  render();
+}
+
+/* ================= toasts, labels ================= */
+function toast(msg,kind=''){const d=document.createElement('div');d.className='toast '+kind;d.textContent=msg;$('toasts').appendChild(d);setTimeout(()=>d.remove(),2900);while($('toasts').children.length>3)$('toasts').firstChild.remove()}
+function floater(x,y,text,color){if(S)S.floaters.push({x,y,text,color,life:1.6,id:++UID})}
+const LAB=$('labels'),labEls=new Map();
+function lab(key,html,x,y,cls){let e=labEls.get(key);if(!e){e=document.createElement('div');LAB.appendChild(e);labEls.set(key,e)}e.__seen=true;if(e.__h!==html){e.innerHTML=html;e.__h=html}e.className='lab '+(cls||'');e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`}
+function labSweep(){for(const [k,e] of labEls){if(!e.__seen){e.remove();labEls.delete(k)}else e.__seen=false}}
+function updateLabels(){
+  const sc=S.sel;
+  if(sc&&sc.state==='drive'&&sc.measured!=null&&G.state==='play'){
+    const p=Scene3D.carScreen(sc);
+    if(p){const m=sc.measured-LIMIT,col=m>20?'#ef4444':m>0?'#f59e0b':'#22c55e';
+      const txt=sc.kind==='ambulance'?'🚨 СПЕЦТРАНСПОРТ':sc.kind==='vip'?'🕶 СПЕЦНОМЕРА':sc.measured+' км/ч';
+      let tags='';
+      if(sc.info&&G.up.tablet>0){if(sc.info.V.osago_none)tags+='<span class="tg">⛔ ОСАГО</span>';if(G.up.tablet>1){if(sc.info.V.stolen)tags+='<span class="tg">🚨 РОЗЫСК</span>';if(sc.info.V.lic_dep)tags+='<span class="tg">🚫 ЛИШЁН</span>'}}
+      const cw=cvs.clientWidth;p.x=clamp(p.x,70,cw-70);p.top=clamp(p.top,70,cvs.clientHeight-20);
+      lab('sel',`<div class="bdg" style="border-color:${col};color:${col}">${txt}${canStop(sc)?'<button class="stopb" data-stop="sel">🛑 Остановить <small>(Пробел)</small></button>':'<small>поздно или далеко</small>'}${tags?'<div>'+tags+'</div>':''}</div>`,p.x,p.top-8)}
+  }
+  for(const c of S.cars){if(!c.flag||c===S.sel||c.state!=='drive'||G.state!=='play'||!canStop(c))continue;const p=Scene3D.carScreen(c);if(!p)continue;
+    lab('rt'+c.id,`<div class="rtag">📸 ${c.measured} км/ч<button class="stopb" data-stop="${c.id}">🛑 Остановить</button></div>`,clamp(p.x,70,cvs.clientWidth-70),clamp(p.top-6,50,cvs.clientHeight-20))}
+  for(const p of S.peds){if(p.state!=='idle'||G.state!=='play')continue;const sp=Scene3D.pedScreen(p);if(sp)lab('p'+p.id,`<span class="pm">${PEDKINDS[p.kind].icon}</span>`,sp.x,sp.top-2)}
+  for(const c of S.cars)if(c.state==='arrested'&&c.alpha>0.3){const p=Scene3D.carScreen(c);if(p)lab('a'+c.id,'<span class="arr">🚔 ЗАДЕРЖАН</span>',p.x,p.top-4)}
+  for(const f of S.floaters){const p=Scene3D.screenOf(f.x,f.y,2.4);if(p)lab('f'+f.id,`<span class="fl" style="color:${f.color}">${f.text}</span>`,p.x,p.y)}
+  labSweep();
+}
+
+/* ================= inspection UI ================= */
+const ov=$('ov');
+function showOv(html){const s=ov.scrollTop;ov.innerHTML=html;ov.classList.add('show');ov.scrollTop=s}
+function hideOv(){ov.classList.remove('show');ov.innerHTML=''}
+function render(){
+  if(G.state==='title')return renderTitle();
+  if(G.state==='inspect'){
+    if(S.cur.ped)return S.cur.stage==='result'?renderResult():renderPed();
+    if(S.cur.vip)return renderVip();if(S.cur.stage==='result')return renderResult();return renderInspect()}
+  if(G.state==='report')return renderReport();
+  if(G.state==='final')return renderFinal();
+  if(G.state==='over')return renderOver();
+}
+function renderTitle(){
+  const best=+(safeGet('gai_best')||0);
+  showOv(`<div class="card"><div class="title"><h1>СИМУЛЯТОР ГАИШНИКА</h1>
+  <p>Пять смен на зимней трассе. Лимит <span class="sign">60</span> · план · ночные встречи · совесть по желанию.<br><small>(да, мы знаем, что теперь это ДПС и ГИБДД — но «ГАИшник» звучит душевнее)</small></p></div>
+  <div class="rules">
+   <div class="rule"><b>1 · Радар.</b> Стационарный радар сам ловит нарушителей (красная метка «📸» над машиной) — просто жми «Остановить». Остальных можно замерить вручную: кликни по машине, которая едет на тебя в ближних полосах — замер скорости. Затем нажми кнопку «Остановить» над ней (или Пробел).</div>
+   <div class="rule"><b>2 · Не жди.</b> Закончил с машиной — сразу останавливай следующую. Прежняя уедет сама.</div>
+   <div class="rule"><b>3 · Проверка.</b> Сверка документов, осмотр, алкотестер, база, багажник. Всё выявленное подсвечивается и сразу отмечается в протоколе.</div>
+   <div class="rule"><b>4 · Коллеги и люди.</b> На посту работают коллеги — они тоже ловят нарушителей (+1 в план). Пешеходов с встречами можно включить кнопкой «Люди» (клавиша P).</div>
+   <div class="rule"><b>5 · Делишки.</b> Подброс, «штраф в карман», флирт-предложения, взятки. Подозрение УСБ растёт — на 100% вас берут с поличным.</div>
+   <div class="rule"><b>6 · Карьера.</b> План смены, репутация (ниже 10 — увольнение), премия, статус, казино. Камера: клавиша <b>V</b> (за спиной / от первого лица / обзор).</div>
+  </div>
+  <div class="row"><button class="btn" data-act="start" style="font-size:20px;padding:12px 28px">🚓 Заступить на службу</button></div>
+  <p style="text-align:center;color:var(--mute);margin:12px 0 0">${best?'Лучший результат: <b style="color:var(--amber)">'+best+'</b> очков':'Пока нет рекордов — стань первым.'} · Звук: M</p></div>`);
+}
+function logLine(I,kind,text){I.log.unshift({kind,text})}
+function docHtml(I){
+  const f=I.car.info,lic=f.lic,sts=f.sts,os=f.os;
+  const licH=lic?`<div class="doc lic"><div class="dt">ВОДИТЕЛЬСКОЕ УДОСТОВЕРЕНИЕ</div><div class="ph">${lic.face}</div><dl><dt>ФИО</dt><dd>${lic.name}</dd><dt>Дата рождения</dt><dd>${lic.born}</dd><dt>Номер</dt><dd>${lic.num}</dd><dt>Действительно до</dt><dd>${fdate(lic.exp)}</dd><dt>Категории</dt><dd>${lic.cat}</dd></dl></div>`
+    :`<div class="doc none">🚫 Водительское удостоверение — <b>не предъявлено</b></div>`;
+  const stsH=`<div class="doc sts"><div class="dt">СВИДЕТЕЛЬСТВО О РЕГИСТРАЦИИ ТС</div><dl><dt>Гос. номер</dt><dd>${sts.plate}</dd><dt>Марка, модель</dt><dd>${sts.model}</dd><dt>Цвет · год</dt><dd>${sts.color} · ${sts.year}</dd><dt>Собственник</dt><dd>${sts.owner}</dd></dl></div>`;
+  const osH=os?`<div class="doc os"><div class="dt">ПОЛИС ОСАГО</div><dl><dt>Гос. номер</dt><dd>${os.plate}</dd><dt>Действует до</dt><dd>${fdate(os.until)}</dd><dt>К управлению допущены</dt><dd>${os.drivers==='any'?'без ограничений':os.drivers.join(', ')}</dd></dl></div>`
+    :`<div class="doc none">🚫 Полис ОСАГО — <b>не предъявлен</b></div>`;
+  return licH+stsH+osH;
+}
+function speech(c){
+  const f=c.info,V=f.V,m=c.measured-LIMIT;
+  if(c.flirt&&!V.drunk)return c.flirt.o;
+  if(V.drunk)return pick(['Шо? Я... ни пил... тока кефир, чесна...','Командир, ты чё, мы ж... ик... свои люди!','Я ж оч-чень аккуратно еду, да...']);
+  if(V.lic_none)return 'Права? Дома забыл, командир… но они у меня есть, клянусь!';
+  if(V.osago_none&&chance(.5))return pick(['Страховка? Вчера, кажется, кончилась…','А ОСАГО — это обязательно?']);
+  if(m>20)return pick(['Да я еле плёлся! Ваш радар сломан!','Ну 60 же было, я на спидометр смотрел!','Все так едут, а вы меня остановили!']);
+  return pick(['Здравствуйте, командир! Что случилось?','Добрый день! Чем могу помочь?','Я правил не нарушал, честное слово!','Опаздываю на работу, давайте быстрее?','Документы? Конечно, сейчас достану.','Ну что опять? Я только отъехал!']);
+}
+function renderInspect(){
+  const I=S.cur,c=I.car,f=c.info;
+  if(!I.speech)I.speech=speech(c);
+  const m=c.measured-LIMIT;
+  const tc=m=>`+${timeCost(m).toFixed(1).replace('.0','')} мин`;
+  let sum=0,arrest=false;
+  const checks=ORDER.map(k=>{
+    const on=I.sel.has(k),fd=I.found.has(k);
+    let fine=k==='speed'?speedFine(c.measured):VIOL[k].fine;
+    if(on){sum+=fine;if(VIOL[k].arrest)arrest=true}
+    const label=k==='speed'?`Превышение скорости (+${m>0?m:0} км/ч)`:VIOL[k].t;
+    const fr=k==='speed'&&fine===0?'≤20 — без штрафа':(fine?money(fine):'задержание');
+    return `<label class="chk ${on?'on':''} ${fd?'found':''}" data-act="tog" data-k="${k}"><span class="bx"></span><span class="ct">${label}${VIOL[k].arrest&&fine?' <span class="ar">+ задержание</span>':''}${fd?'<span class="fd">выявлено</span>':''}</span><span class="cf">${fr}</span></label>`;
+  }).join('');
+  const verdict=I.stage==='bribe'?`
+    <div class="bribe"><b>💬 «${I.bribeText}»</b><br><span style="color:#fcd9a8">Водитель незаметно показывает конверт: <b>${money(c.bribeAmt)}</b>.</span>
+    <div class="row" style="margin-top:10px;justify-content:flex-start">
+      <button class="btn red" data-act="take">💵 Взять и отпустить</button>
+      <button class="btn green" data-act="refuse">🚫 Отказаться и оформить протокол</button></div></div>`:`
+    <div class="verdict"><b>Протокол: нарушения</b> <small style="color:var(--mute)">· выявленные проверками пункты подсвечены и отмечены автоматически — галочку можно снять</small>
+      <div class="checks">${checks}</div>
+      <div class="row" style="justify-content:space-between"><div class="vsum">Выбрано: <b>${money(sum)}</b>${arrest?' · <b style="color:var(--red)">задержание</b>':''}</div>
+      <div class="row"><button class="btn" data-act="protocol" ${I.sel.size?'':'disabled'}>📝 Оформить протокол</button>
+      <button class="btn sec" data-act="release">👋 Отпустить без протокола</button></div></div></div>`;
+  const radarCls=m>20?'radar over':'radar';
+  const fl=c.flirt,pfail=Math.round(clamp(.32-.1*G.up.jam,.08,.5)*100);
+  const shadyHtml=I.stage==='bribe'?'':`<div class="verdict" style="border-color:#7f1d1d"><div class="row" style="justify-content:space-between"><b>🕶 Тёмные делишки <small style="color:var(--mute)">(УСБ не дремлет · подозрение ${G.susp}%)</small></b><button class="btn sec" data-act="shady">${I.shadyOpen?'Скрыть':'Показать'}</button></div>
+    ${I.shadyOpen?`<div class="checks">
+      <button class="btn red" data-act="plant">🌿 Подбросить пакетик <small>шанс провала ~${pfail}%</small></button>
+      <button class="btn red" data-act="pocket" ${I.sel.size?'':'disabled'}>💵 Штраф — себе в карман <small>(выбранные пункты)</small></button>
+      ${['van','truck'].includes(c.type)?'<button class="btn red" data-act="loot">📦 Изъять груз «для экспертизы»</button>':''}
+      ${fl?`<button class="btn pink" data-act="flirt">${fl.i} Принять предложение: ${fl.t}</button>`:''}
+    </div>`:''}</div>`;
+  showOv(`<div class="card">
+  <div class="dhead"><span class="badge">СТОП</span><b style="font-size:18px">${c.model} · ${c.colorName.toLowerCase()}</b><span class="plt">${f.plateShown}</span><span class="today">Сегодня: ${fdate(todayD())} · ${clockStr()}</span></div>
+  <div class="dgrid">
+   <div class="col"><div class="face">${f.face}</div><div class="nm">${pfull(f.drv)}</div><div class="sub">${2026-f.born} лет</div>
+     <div class="bubble">«${I.speech}»</div>
+     <div class="${radarCls}">📡 ${c.measured} км/ч<small>лимит ${LIMIT} · ${m>0?'+'+m:m} км/ч</small></div></div>
+   <div class="col docs">${docHtml(I)}</div>
+   <div class="col"><div class="acts">
+     <button class="btn blue" data-act="docs" ${I.did.docs?'disabled':''}>📄 Сверить документы <small>${tc(1)}</small></button>
+     <button class="btn blue" data-act="inspect" ${I.did.inspect?'disabled':''}>🔍 Осмотреть автомобиль <small>${tc(3)}</small></button>
+     <button class="btn blue" data-act="trunk" ${I.did.trunk?'disabled':''}>🎒 Досмотреть багажник <small>${tc(6)}</small></button>
+     <button class="btn blue" data-act="alco" ${I.did.alco||S.alco<=0?'disabled':''}>🍺 Алкотестер <small>${tc(5)} · осталось ${S.alco}</small></button>
+     <button class="btn blue" data-act="base" ${I.did.base?'disabled':''}>💻 Пробить по базе <small>${tc(2)}</small></button>
+     <button class="btn blue" data-act="talk" ${I.did.talk?'disabled':''}>🗣 Побеседовать, понаблюдать <small>${tc(1)}</small></button></div>
+     <div class="log">${I.log.length?I.log.map(l=>`<div class="lg ${l.kind}">${l.text}</div>`).join(''):'<div class="lg">Проведи проверки — выявленные нарушения сами подсветятся в протоколе ниже.</div>'}</div></div>
+  </div>${verdict}${shadyHtml}</div>`);
+}
+function renderVip(){
+  const c=S.cur.car;
+  showOv(`<div class="card" style="max-width:640px"><div class="dhead"><span class="badge">СТОП</span><b style="font-size:18px">${c.model}</b><span class="plt">А 777 АА 99</span></div>
+  <div class="col" style="text-align:center"><div class="face">🕶️</div><div class="nm">«Ты вообще знаешь, кто я?»</div>
+  <div class="bubble">Через минуту вам позвонит ваш начальник. Через две — его начальник. Спецномера и синий проблесковый маячок вы, конечно, заметили?</div></div>
+  <div class="row" style="margin-top:14px"><button class="btn red" data-act="vipok">😰 Извиниться и отпустить (−20 репутации)</button></div></div>`);
+}
+function renderResult(){
+  const I=S.cur,R=I.result;
+  showOv(`<div class="card" style="max-width:700px"><h2 style="color:var(--amber)">${R.title}</h2>
+  <ul class="res">${R.lines.map(l=>`<li class="${l.k}">${l.t}</li>`).join('')}</ul>
+  <div class="kpis">${R.kpis.map(k=>`<div class="kpi"><b>${k[0]}</b><small>${k[1]}</small></div>`).join('')}</div>
+  <div class="row"><button class="btn" data-act="cont">▶ Продолжить службу</button></div></div>`);
+}
+function clockStr(){const m=Math.floor(S.clock);return String(9+Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+
+/* ---- inspection actions ---- */
+function doDocs(I){
+  const f=I.car.info,V=f.V;I.did.docs=true;addMin(1);sfx.click();
+  let any=false;
+  const bad=(k,t)=>{reveal(I,k);logLine(I,'bad',t);any=true};
+  if(V.lic_none)bad('lic_none','📄 Водительского удостоверения при себе нет.');
+  if(V.lic_exp)bad('lic_exp','📄 ВУ просрочено: срок истёк '+fdate(f.lic.exp)+'.');
+  if(V.lic_fake)bad('lic_fake','📄 Фото в удостоверении <b>не совпадает</b> с водителем — подозрение на подделку.');
+  if(V.osago_none)bad('osago_none',f.os?'📄 Полис ОСАГО просрочен ('+fdate(f.os.until)+').':'📄 Полис ОСАГО не предъявлен.');
+  if(V.osago_drv)bad('osago_drv','📄 Водителя нет в списке допущенных к управлению по полису.');
+  if(V.plate)bad('plate',`📄 Номер на кузове <b>${f.plate}</b> ≠ номеру в СТС <b>${f.sts.plate}</b>.`);
+  if(V.dirty)logLine(I,'warn','📄 Номер в СТС не сравнить с кузовным: он заляпан грязью.');
+  if(f.owner.last!==f.drv.last&&!V.stolen)logLine(I,'info','📄 Собственник — родственник водителя (та же фамилия), с этим всё в порядке.');
+  if(f.owner.last!==f.drv.last&&V.stolen)logLine(I,'warn','📄 Собственник — человек с другой фамилией. Стоит пробить по базе.');
+  if(!any)logLine(I,'ok','📄 Документы формально в порядке.');
+}
+function doInspect(I){
+  const c=I.car,f=c.info,V=f.V;I.did.inspect=true;addMin(3);sfx.click();
+  const chk=(k,badT,okT)=>{if(V[k]){reveal(I,k);logLine(I,'bad',badT)}else logLine(I,'ok',okT)};
+  chk('light','💡 Не горит одна из фар.','💡 Световые приборы исправны.');
+  chk('tint','🕶 Передние стёкла: светопропускание 6% (норма от 70%).','🕶 Светопропускание стёкол 78% — в норме.');
+  chk('tires','🛞 Протектор стёрт, резина лысая.','🛞 Шины в порядке.');
+  chk('belt','🪢 Водитель не пристёгнут.','🪢 Ремень пристёгнут.');
+  chk('nokit','🧯 Аптечки и огнетушителя в машине нет.','🧯 Аптечка и огнетушитель на месте.');
+  if(V.kidseat){reveal(I,'kidseat');logLine(I,'bad','👶 На заднем сиденье ребёнок лет четырёх — без кресла, пристёгнут «взрослым» ремнём.')}
+  if(['van','truck','bus'].includes(c.type))chk('overload','⚖ Визуальная осадка и взвешивание: перегруз около 135%.','⚖ Загрузка в пределах нормы.');
+  if(c.type==='taxi')chk('taxilic','📋 Разрешения на работу такси в салоне нет.','📋 Разрешение такси на месте.');
+  if(V.dirty){reveal(I,'dirty');logLine(I,'bad','🔢 Номера заляпаны грязью — не читаются. Настоящий номер: '+f.plate)}
+  else if(V.plate){reveal(I,'plate');logLine(I,'bad',`🔢 Номер на кузове <b>${f.plate}</b> не совпадает с документами (<b>${f.sts.plate}</b>).`)}
+  else logLine(I,'ok','🔢 Номер на кузове совпадает с документами.');
+}
+function doTrunk(I){
+  const V=I.car.info.V;I.did.trunk=true;addMin(6);sfx.click();
+  if(V.drugs){reveal(I,'drugs');logLine(I,'bad','🎒 В тайнике под ковриком — свёрток с белым порошком. <b>Наркотики.</b>')}
+  if(V.contra){reveal(I,'contra');logLine(I,'bad','🎒 30 блоков сигарет без акцизных марок. Контрафакт.')}
+  if(!V.drugs&&!V.contra)logLine(I,'ok','🎒 '+pick(['Лопата, ящик картошки и удочки. Запрещённого нет.','Запаска, трос, ящик с инструментами. Всё по делу.','Коврики, пакет с яблоками и подозрительно живая тёща в багажнике… нет, показалось.','Пусто. Ну, почти: бутылка воды и детская игрушка.']));
+}
+function doAlco(I){
+  const V=I.car.info.V;I.did.alco=true;S.alco--;addMin(5);sfx.beep();
+  if(V.drunk){reveal(I,'drunk');logLine(I,'bad',`🍺 Алкотестер: <b>${rnd(.45,1.6).toFixed(2)} ‰</b> — состояние опьянения (порог 0,16).`)}
+  else if(chance(.2))logLine(I,'ok','🍺 Алкотестер: 0,04 ‰ — в пределах нормы (водитель «пил квас»).');
+  else logLine(I,'ok','🍺 Алкотестер: 0,00 ‰ — трезв.');
+}
+function doBase(I){
+  const f=I.car.info,V=f.V;I.did.base=true;addMin(2);sfx.click();
+  if(V.stolen){reveal(I,'stolen');logLine(I,'bad','💻 <b>ТС числится в розыске (угон)!</b> Собственник: '+f.sts.owner)}else logLine(I,'ok','💻 ТС в розыске не значится.');
+  if(V.lic_dep){reveal(I,'lic_dep');logLine(I,'bad','💻 Водитель <b>лишён права управления</b> (постановление суда).')}
+  else if(V.lic_fake){reveal(I,'lic_fake');logLine(I,'bad','💻 Номер ВУ принадлежит <b>другому лицу</b> — удостоверение поддельное.')}
+  else if(V.lic_none){reveal(I,'lic_none');logLine(I,'warn','💻 ВУ на водителя выдано и действует, но при себе не предъявлено.')}
+  else if(V.lic_exp){reveal(I,'lic_exp');logLine(I,'warn','💻 ВУ в базе: срок действия истёк.')}
+  else logLine(I,'ok','💻 ВУ в базе: действует, ограничений нет.');
+  if(V.osago_none){reveal(I,'osago_none');logLine(I,'bad','💻 Действующий полис ОСАГО в реестре РСА <b>не найден</b>.')}
+  else if(V.osago_drv){reveal(I,'osago_drv');logLine(I,'warn','💻 Полис ОСАГО есть, но водитель в список допущенных не включён.')}
+  else logLine(I,'ok','💻 Полис ОСАГО в реестре найден.');
+}
+function doTalk(I){
+  const V=I.car.info.V;I.did.talk=true;addMin(1);sfx.click();
+  if(V.drunk&&chance(.8))logLine(I,'warn','🥴 От водителя пахнет перегаром, речь заплетается.');
+  else if((V.stolen||V.lic_dep||V.lic_fake||V.drugs)&&chance(.7))logLine(I,'warn','😰 Водитель потеет и избегает смотреть в глаза.');
+  else if(V.drunk||V.stolen||V.lic_dep||V.lic_fake||V.drugs)logLine(I,'info','😐 Водитель ведёт себя вроде бы обычно.');
+  else if(chance(.18))logLine(I,'warn','😠 Водитель дёрганый и раздражённый (может, просто спешит).');
+  else logLine(I,'info','😊 Водитель спокоен и вежлив.');
+}
+
+/* ---- verdict ---- */
+function resolve(action){
+  const I=S.cur,c=I.car,truth=truthOf(c);
+  const lines=[];let rep=0,fines=0,bonus=0,cash=0,arrested=false,ok=0,bad=0,title='Протокол';
+  const sel=[...I.sel];const K=G.career;
+  addMin(4);
+  if(action==='bribe'){
+    title='Договорились';rep-=14;cash=c.bribeAmt;K.bribes++;S.bribeCash+=cash;G.cash+=cash;
+    lines.push({k:'warn',t:`💵 Конверт перекочевал в карман: ${money(cash)}. Совесть молчит… пока.`});
+    lines.push({k:'bad',t:'Нарушения: '+truth.map(k=>VIOL[k].t).join('; ')+' — остались без последствий.'});
+    sfx.cash();
+    addSusp(14+Math.round(cash/1000));if(chance(G.susp/220))S.over='sting';
+  }else{
+    const refused=action==='protocol'&&I.refusedBribe;
+    sel.forEach(k=>{
+      if(truth.includes(k)){const fn=fineOf(k,c);ok++;fines+=fn;bonus+=VIOL[k].bonus||0;if(VIOL[k].arrest)arrested=true;rep+=VIOL[k].major?2:1;
+        lines.push({k:'good',t:`✔ ${VIOL[k].t}${fn?' — '+money(fn):' — задержание'}`});
+        if(k==='drunk')K.drunk++;if(k==='stolen')K.stolen++;if(k==='lic_dep')K.dep++;if(k==='lic_fake')K.fake++;if(k==='drugs')K.drugs++;
+      }else{bad++;rep-=7;K.falseAcc++;lines.push({k:'bad',t:`✖ ${VIOL[k].t} — ложное обвинение! Водитель написал жалобу.`})}
+    });
+    const missed=truth.filter(k=>!sel.includes(k));
+    missed.forEach(k=>{
+      if(VIOL[k].major){rep-=8;K.missedMajor++;S.stats.missed++;lines.push({k:'bad',t:'⚠ Упущено: '+VIOL[k].t+'. '+MISSED_STORY[k]})}
+      else lines.push({k:'warn',t:'Упущено по мелочи: '+VIOL[k].t+'.'});
+    });
+    if(action==='release'||!sel.length){
+      title='Отпустил';
+      if(!truth.length){rep+=1;lines.push({k:'good',t:'😊 Всё чисто. Водитель поблагодарил за вежливость.'})}
+    }else{
+      const valid=bad===0&&ok>0;
+      title=valid?'Протокол принят':ok>0?'Протокол возвращён':'Протокол отклонён';
+      if(valid){S.protocols++;K.protocols++;sfx.stamp()}
+      else lines.push({k:'warn',t:'Начальник вернул протокол на доработку: в нём есть ошибки. В план не засчитан.'});
+      if(refused){rep+=3;K.refused++;lines.push({k:'good',t:'🛡 Отказ от взятки: +3 к репутации.'})}
+    }
+    if(ok)sfx.cash();else if(bad)sfx.bad();
+    if(arrested)lines.push({k:'good',t:'🚔 Водитель задержан, машина уехала на эвакуаторе.'});
+    S.fines+=fines;S.bonus+=bonus;K.fines+=fines;S.stats.ok+=ok;S.stats.bad+=bad;
+  }
+  G.rep=clamp(G.rep+rep,0,100);
+  I.result={title,lines,arrested:arrested&&action!=='bribe',kpis:[[(rep>=0?'+':'')+rep,'репутация'],[money(fines+bonus+cash),'в кассу'],[S.protocols+' / '+S.plan,'план']]};
+  I.stage='result';
+  if(G.rep<=10&&!S.over)S.over='fired';
+  render();
+}
+function addSusp(n){G.susp=clamp(G.susp+n,0,100);if(G.susp>=100)S.over='sting'}
+function shady(kind){
+  const I=S.cur,c=I.car,K=G.career,truth=truthOf(c),lines=[];
+  let rep=0,cash=0,arrested=false,title='';
+  addMin(4);
+  if(kind==='plant'){
+    title='Подбросил пакетик';
+    lines.push({k:'warn',t:'🌿 Пакетик «неизвестного белого порошка» внезапно нашёлся под водительским сиденьем.'});
+    if(chance(clamp(.32-.1*G.up.jam,.08,.5))){
+      title='Провал';rep=-35;addSusp(35);K.plantFail++;sfx.bad();
+      lines.push({k:'bad',t:'📹 Видеорегистратор в салоне писал всё. Адвокат водителя счастлив, журналисты — тоже.'});
+    }else{
+      cash=rint(5000,9000);arrested=true;S.protocols++;K.protocols++;K.planted++;addSusp(18);sfx.cash();
+      lines.push({k:'good',t:'Понятые подписали не глядя. «Раскрытие» засчитано в план, премия выписана.'});
+      if(!truth.length){K.framed++;lines.push({k:'bad',t:'Водитель был чист. Человеку сломали жизнь ради строчки в отчёте. Совесть шепчет что-то из Уголовного кодекса.'})}
+      else lines.push({k:'warn',t:'Водитель и так был не без греха, но срок получит совсем за другое.'});
+    }
+  }else if(kind==='pocket'){
+    title='Без квитанции';
+    const ok=[...I.sel].filter(k=>truth.includes(k)&&fineOf(k,c)>0);
+    const sum=Math.round(ok.reduce((s,k)=>s+fineOf(k,c),0)*.8/100)*100;
+    if(sum>0){cash=sum;rep=-4;addSusp(8);K.pocketed++;sfx.cash();
+      lines.push({k:'warn',t:`💵 Водитель «оплатил штраф на месте»: ${money(sum)}. Квитанцию «забыли в патрульной».`});
+      lines.push({k:'bad',t:'Протокола нет, план не засчитан. Но кошелёк потяжелел.'});if(ok.some(k=>VIOL[k].arrest))lines.push({k:'bad',t:'Опасного нарушителя вы просто отпустили за деньги — это уже статья.'});if(ok.some(k=>VIOL[k].major))addSusp(10)}
+    else{rep=-2;lines.push({k:'bad',t:'Платить водителю оказалось не за что. Только время потеряли и нервы.'})}
+  }else if(kind==='loot'){
+    title='Изъято «для экспертизы»';cash=rint(2000,7000);rep=-5;addSusp(10);K.loot++;sfx.cash();
+    lines.push({k:'warn',t:`📦 Часть груза уехала «на экспертизу» прямо в ваш багажник. Выручка: ${money(cash)}.`});
+  }else if(kind==='flirt'){
+    const f=c.flirt;title=f.t;K.flirts++;G.love=clamp(G.love+18,0,100);
+    lines.push({k:'good',t:`${f.i} ${f.s}`});
+    if(truth.length){rep-=6;addSusp(10);lines.push({k:'warn',t:'Нарушения остались без последствий: «личные договорённости». Это тоже коррупция, как ни крути.'})}
+    else{rep-=2;addSusp(4);lines.push({k:'info',t:'Нарушений не было — просто красивое знакомство. Но на службе так делать не стоит.'})}
+    if(chance(.22)){rep-=8;addSusp(15);G.love=clamp(G.love-10,0,100);lines.push({k:'bad',t:'💥 Неприятность: '+f.m})}
+  }
+  G.rep=clamp(G.rep+rep,0,100);G.cash+=cash;if(cash>0)S.bribeCash+=cash;
+  I.result={title,lines,arrested,kpis:[[(rep>=0?'+':'')+rep,'репутация'],[money(cash),'в карман'],['УСБ '+G.susp+'%','подозрение']]};
+  I.stage='result';
+  if(G.rep<=10&&!S.over)S.over='fired';
+  render();
+}
+function finishStop(){
+  const I=S.cur;
+  if(I.ped){const p=I.ped;p.state='leave';p.vz=chance(.5)?1.5:-1.5;S.cur=null;if(S.over){gameOver(S.over);return}G.state='play';hideOv();if(S.clock>=SHIFT_MIN)endShift();return}
+  const c=I.car;
+  if(I.result&&I.result.arrested){c.state='arrested';c.t=0}
+  else c.state='leave_wait';
+  c.t=0;c.handled=true;S.pulling=null;S.cur=null;S.sel=null;
+  if(S.over){gameOver(S.over);return}
+  G.state='play';hideOv();
+  if(S.clock>=SHIFT_MIN)endShift();
+}
+function checkFired(){if(G.rep<=10){S.over='fired'}if(S.over&&G.state==='play')gameOver(S.over)}
+
+/* ================= overlay click handling ================= */
+ov.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;ac();
+  const a=b.dataset.act,I=S&&S.cur;
+  switch(a){
+    case 'start':startCareer();break;
+    case 'tog':{sfx.click();const k=b.dataset.k;if(I.sel.has(k)){I.sel.delete(k);if(I.found.has(k))I.off.add(k)}else{I.sel.add(k);I.off.delete(k)}renderInspect();break}
+    case 'docs':doDocs(I);renderInspect();break;
+    case 'inspect':doInspect(I);renderInspect();break;
+    case 'trunk':doTrunk(I);renderInspect();break;
+    case 'alco':doAlco(I);renderInspect();break;
+    case 'base':doBase(I);renderInspect();break;
+    case 'talk':doTalk(I);renderInspect();break;
+    case 'pedopt':pedAct(b.dataset.id);break;
+    case 'release':resolve('release');break;
+    case 'protocol':{
+      const truth=truthOf(I.car);
+      if(I.car.bribeOffer&&!I.bribeShown&&[...I.sel].some(k=>truth.includes(k))){
+        I.bribeShown=true;I.stage='bribe';
+        const tf=truth.reduce((s,k)=>s+fineOf(k,I.car),0);
+        I.car.bribeAmt=Math.max(1000,Math.round(tf*.7/500)*500);
+        I.bribeText=pick(['Командир, может, без протокола? Мы же свои люди…','Слушай, давай решим вопрос на месте, а? Без бумажек.','Зачем портить себе и мне день? Вот, возьми за труды.']);
+        renderInspect();
+      }else resolve('protocol');
+      break}
+    case 'take':resolve('bribe');break;
+    case 'refuse':I.refusedBribe=true;I.stage='main';resolve('protocol');break;
+    case 'vipok':G.rep=clamp(G.rep-20,0,100);G.career.vip++;sfx.bad();toast('Звонок сверху: −20 к репутации','bad');if(G.rep<=10)S.over='fired';finishStop();break;
+    case 'cont':finishStop();break;
+    case 'shady':I.shadyOpen=!I.shadyOpen;renderInspect();break;
+    case 'plant':case 'pocket':case 'loot':case 'flirt':shady(a);break;
+    case 'bet':bet(b.dataset.v);break;
+    case 'buy':buy(b.dataset.id);break;
+    case 'next':nextShift();break;
+    case 'restart':newGame();startCareer();break;
+  }
+});
+function safeGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function safeSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+
+/* ================= shift flow ================= */
+function startCareer(){newGame();G.state='play';newShift(false);hideOv();toast('Смена началась. Кликни по машине, едущей на тебя — радар.','good')}
+function endShift(){
+  if(S.ending)return;S.ending=true;
+  const fail=S.protocols<S.plan;
+  const base=2000,prem=Math.round(S.fines*.15)+S.bonus;let pay=base+prem;
+  if(fail){pay=Math.round(pay*.5);G.rep=clamp(G.rep-8,0,100)}
+  G.cash+=pay;
+  const notes=[];
+  if(G.love>=50){G.rep=clamp(G.rep+3,0,100);notes.push('❤ Хорошая личная жизнь: ты бодр и добр, +3 к репутации.')}
+  else if(G.love<20){G.rep=clamp(G.rep-3,0,100);notes.push('😩 Выгорание: на личную жизнь не хватает времени, −3 к репутации.')}
+  G.love=clamp(G.love-10,0,100);
+  if(G.susp>0){G.susp=Math.max(0,G.susp-15);notes.push('🕶 Подозрение УСБ немного улеглось (−15).')}
+  S.report={fail,base,prem,pay,notes};
+  if(G.rep<=10){gameOver('fired');return}
+  G.state='report';render();
+}
+function nextShift(){
+  if(G.day>=5){G.state='final';render();return}
+  G.day++;G.state='play';newShift(false);hideOv();toast('Новая смена. Погода всё та же — зима.','good')
+}
+function buy(id){
+  const g=SHOP.find(s=>s.id===id);
+  if(g){const lv=G.up[id];if(lv>=g.max)return;const pr=g.price[lv];if(G.cash<pr){toast('Не хватает денег','bad');return}G.cash-=pr;G.up[id]++;sfx.cash();renderReport();return}
+  const l=LUXE.find(s=>s.id===id);
+  if(l){if(G.owned[id]||G.cash<l.p){toast('Не хватает денег','bad');return}G.cash-=l.p;G.owned[id]=1;G.status+=l.st;sfx.cash();
+    if(l.p>=30000){G.susp=clamp(G.susp+10,0,100);toast('Справка о доходах не бьётся: УСБ +10%','warn')}
+    renderReport();return}
+  const s=SERV.find(x=>x.id===id);
+  if(s){if(G.cash<s.p){toast('Не хватает денег','bad');return}G.cash-=s.p;s.fx();sfx.cash();renderReport()}
+}
+function bet(v){
+  const amt=v==='all'?G.cash:+v;if(amt<=0||G.cash<amt){toast('Не хватает денег','bad');return}
+  G.career.gambled++;
+  if(chance(.46)){G.cash+=amt;sfx.cash();toast('🎰 Выигрыш! +'+money(amt),'good')}
+  else{G.cash-=amt;sfx.bad();toast('🎰 Крупье улыбается. −'+money(amt),'bad')}
+  renderReport();
+}
+function renderReport(){
+  const R=S.report,K=S.stats;
+  const card=(icon,name,desc,btn)=>`<div class="item"><h3>${icon} ${name}</h3><p>${desc}</p>${btn}</div>`;
+  const gear=SHOP.map(it=>{const lv=G.up[it.id],maxed=lv>=it.max,pr=maxed?0:it.price[lv];
+    return card(it.icon,it.name+` <span class="lvl">${'■'.repeat(lv)}${'□'.repeat(it.max-lv)}</span>`,maxed?'Максимальный уровень.':it.desc[lv],
+      `<button class="btn" data-act="buy" data-id="${it.id}" ${maxed||G.cash<pr?'disabled':''}>${maxed?'Куплено':'Купить — '+money(pr)}</button>`)}).join('');
+  const luxe=LUXE.map(it=>{const own=G.owned[it.id];
+    return card(it.i,it.n,`Статус +${it.st}${it.p>=30000?' · УСБ заинтересуется справкой о доходах':''}`,
+      `<button class="btn" data-act="buy" data-id="${it.id}" ${own||G.cash<it.p?'disabled':''}>${own?'Куплено ✔':'Купить — '+money(it.p)}</button>`)}).join('');
+  const serv=SERV.map(it=>card(it.i,it.n,it.d,`<button class="btn" data-act="buy" data-id="${it.id}" ${G.cash<it.p?'disabled':''}>${money(it.p)}</button>`)).join('');
+  const casino=card('🎰','Казино «Золотой жезл»','Шанс выиграть около 46%, выигрыш 1:1. Заведение, как всегда, в плюсе.',
+    `<div class="row" style="justify-content:flex-start">${[1000,5000,'all'].map(v=>`<button class="btn sec" data-act="bet" data-v="${v}" ${G.cash<=0||(v!=='all'&&G.cash<v)?'disabled':''}>${v==='all'?'Всё!':'Ставка '+money(v)}</button>`).join('')}</div>`);
+  showOv(`<div class="card"><h2 style="color:var(--amber)">Смена ${G.day} завершена · ${DAYSN[todayD().getDay()]} ${fdate(todayD())}</h2>
+  <p style="color:${R.fail?'#fca5a5':'#86efac'}">${R.fail?'План не выполнен: оформлено '+S.protocols+' из '+S.plan+'. Выговор, премия вдвое меньше, −8 к репутации.':'План выполнен: '+S.protocols+' из '+S.plan+'. Начальство довольно.'}</p>
+  <div class="kpis">
+   <div class="kpi"><b>${K.stops}</b><small>остановок</small></div>
+   <div class="kpi"><b>${money(S.fines)}</b><small>штрафов выписано</small></div>
+   <div class="kpi"><b>${K.bad}</b><small>ложных обвинений</small></div>
+   <div class="kpi"><b>${K.missed}</b><small>упущено опасных</small></div>
+   <div class="kpi"><b>${money(R.pay)}</b><small>зарплата + премия</small></div></div>
+  ${S.bribeCash?`<p style="color:#fde68a">Плюс «левые» доходы за смену: ${money(S.bribeCash)}. Об этом мы не говорили.</p>`:''}
+  ${(R.notes||[]).map(n=>`<p style="color:var(--mute);margin:4px 0">${n}</p>`).join('')}
+  <div class="kpis" style="position:sticky;top:0;z-index:2;background:var(--panel);padding:6px 0">
+   <div class="kpi"><b>${money(G.cash)}</b><small>в кассе</small></div><div class="kpi"><b>${G.rep}</b><small>репутация</small></div>
+   <div class="kpi"><b>${G.susp}%</b><small>подозрение УСБ</small></div><div class="kpi"><b>❤ ${G.love}</b><small>личная жизнь</small></div><div class="kpi"><b>${G.status}</b><small>статус</small></div></div>
+  <h3>🛠 Снаряжение</h3><div class="shop">${gear}</div>
+  <h3>🍷 Жизнь, совесть и связи</h3><div class="shop">${serv}${casino}</div>
+  <h3>💎 Статус и роскошь</h3><div class="shop">${luxe}</div>
+  <div class="row"><button class="btn" data-act="next">${G.day>=5?'🏁 Итоги карьеры':'▶ Следующая смена'}</button></div></div>`);
+}
+function gameOver(reason){G.state='over';S.over=reason;S.cur=null;S.pulling=null;render()}
+function renderOver(){
+  const sting=S.over==='sting';
+  showOv(`<div class="card" style="max-width:640px;text-align:center"><h1 style="color:var(--red);font-size:36px">${sting?'ВЗЯТ С ПОЛИЧНЫМ':'УВОЛЕН'}</h1>
+  <p style="font-size:18px">${sting?'Управление собственной безопасности устало ждать: вас взяли с поличным. Конверт — в деле, погоны — на столе.':'Слишком много жалоб и упущенных нарушителей. Служебная проверка поставила точку в твоей карьере.'}</p>
+  <div class="kpis"><div class="kpi"><b>${G.day}</b><small>смена</small></div><div class="kpi"><b>${G.career.protocols}</b><small>протоколов</small></div><div class="kpi"><b>${money(G.career.fines)}</b><small>штрафов</small></div></div>
+  <div class="row"><button class="btn" data-act="restart">↻ Начать заново</button></div></div>`);
+}
+function renderFinal(){
+  const K=G.career;
+  const score=Math.round(K.fines/100+G.rep*8+K.protocols*25-K.falseAcc*40-K.bribes*150+K.refused*60+G.status*8+K.charity*30-K.framed*200+K.saved*80+Math.round(G.cash/500));
+  const epi=[];
+  if(K.framed)epi.push('⚖ Подброшенное тобой дело развалилось в суде — но человек уже потерял работу и полгода жизни.');
+  if(K.planted&&!K.framed)epi.push('📂 Дела о «найденных» пакетиках прокуратура пока не разбирает. «Пока».');
+  if(K.flirts>=3)epi.push('💘 Весь район знает твои «ужины при свечах». Коллеги завидуют, жена/муж — нет.');
+  if(K.bribes+K.pocketed+K.loot>=5)epi.push('💵 Конверты и «штрафы без квитанции» хватило бы на небольшой коттедж. Хорошо, что он у тебя уже есть?');
+  if(K.saved)epi.push('🤝 Одна ночная встреча закончилась не штрафом, а освобождением человека от сутенёра. Это ты запомнишь.');
+  if(G.status>=60)epi.push('🏰 Роскошь выдаёт тебя с головой: журналисты уже запрашивают декларацию о доходах.');
+  if(!K.bribes&&!K.planted&&!K.pocketed&&!K.loot&&!K.flirts)epi.push('🛡 Чистые руки. На зарплату коттедж не купишь, зато спишь спокойно.');
+  if(K.charity)epi.push('🐾 В приюте для животных висит табличка с твоим именем (почти).');
+  const best=Math.max(score,+(safeGet('gai_best')||0));safeSet('gai_best',best);
+  const rank=score<800?'Рядовой':score<1400?'Сержант':score<2000?'Лейтенант':score<2600?'Капитан':'Майор';
+  const A=[
+    [K.bribes===0&&K.refused>0,'🛡 Неподкупный'],[K.drunk>=3,'🍺 Трезвый взгляд (3+ пьяных)'],[K.stolen>=1,'🚨 Ловец угонов'],
+    [K.bribes>=3,'💵 Конвертик (3+ взяток)'],[K.amb===0,'🚑 Скорую пропустил'],[K.falseAcc===0,'⚖ Без ложных обвинений'],[K.fake+K.dep>=1,'🕵 Нюх на липу'],[K.planted>=2,'🌿 Мастер подбросов'],[K.flirts>=3,'💘 Любимец района'],[G.status>=50,'💎 Хозяин жизни'],[K.gambled>=3,'🎰 Азартный'],[K.saved>=1,'🤝 Спас человека'],[K.drugs>=2,'🧪 Борец с наркотиками']];
+  showOv(`<div class="card" style="max-width:720px;text-align:center"><h1 style="color:var(--amber)">Пять смен позади</h1>
+  <p style="font-size:20px">Присвоено звание: <b style="color:var(--amber)">${rank}</b></p>
+  <div class="kpis"><div class="kpi"><b>${score}</b><small>очков</small></div><div class="kpi"><b>${K.protocols}</b><small>протоколов</small></div><div class="kpi"><b>${money(K.fines)}</b><small>штрафов</small></div><div class="kpi"><b>${G.rep}</b><small>репутация</small></div><div class="kpi"><b>${K.falseAcc}</b><small>ложных обвинений</small></div><div class="kpi"><b>${K.bribes}/${K.refused}</b><small>взято / отказано</small></div></div>
+  <div>${A.map(a=>`<span class="ach ${a[0]?'':'no'}">${a[1]}</span>`).join('')}</div>
+  <div style="text-align:left;margin:10px 0">${epi.map(e=>`<p style="margin:5px 0">${e}</p>`).join('')}</div>
+  <p style="color:var(--mute)">Рекорд: ${best}</p>
+  <div class="row"><button class="btn" data-act="restart">↻ Сыграть ещё</button></div></div>`);
+}
+
+/* ================= update ================= */
+let paused=false;
+function setPause(v){paused=v;$('pausebox').style.display=v?'flex':'none';$('zbtn').textContent=v?'▶ Продолжить (Esc)':'⏸ Пауза (Esc)'}
+function togglePause(){if(G.state==='play')setPause(!paused)}
+function update(dt){
+  if(!S)return;
+  if(window.Scene3D&&Scene3D.copSim)S.cop=Scene3D.copSim();
+  if(paused&&G.state==='play'){hud();Scene3D.update(S,G,0,mouse);updateLabels();return}
+  if(paused&&G.state!=='play')setPause(false);
+  for(const f of S.floaters)f.life-=dt;S.floaters=S.floaters.filter(f=>f.life>0);
+  const running=['play','title','report','over','final'].includes(G.state);
+  if(running){
+    trafficStep(dt);
+    if(G.state==='play'){
+      S.clock+=dt*1.6;
+updatePeds(dt);
+      updateColleagues(dt);
+      if(S.sel&&(!S.cars.includes(S.sel)||S.sel.state!=='drive'||!canStop(S.sel)))S.sel=null;
+      S.hover=mouse.x>0?carAt(mouse):null;
+      const amb=S.cars.find(c=>c.kind==='ambulance');
+      if(amb){S.sirenT-=dt;if(S.sirenT<=0){S.sirenT=1;if(amb.x>0&&amb.x<W)sfx.siren()}}
+      if(S.clock>=SHIFT_MIN&&!S.pulling&&!S.cur)endShift();
+    }
+  }else S.anim+=dt;
+  S.radarFlash=Math.max(0,S.radarFlash-dt);radarBox();
+  hud();
+  Scene3D.update(S,G,dt,mouse);
+  updateLabels();
+  cvs.style.cursor=(S.hover&&G.state==='play')?'pointer':'crosshair';
+}
+let radarHtml="";
+function radarBox(){
+  if(G.state==='title'){if(radarHtml){radarHtml="";$('radarbox').innerHTML=""}return}
+  const R=S.radar;let h=`<b>📸 Радар «Стрелка»</b><div>Проверено: ${R.checked} · нарушителей: <i style="color:#fca5a5;font-style:normal">${R.hits}</i></div>`;
+  for(const l of R.log){const c=S.cars.find(x=>x.id===l.id);let st="ушёл";if(c){if(c.npc)st="у коллеги";else if(c.state==="pulling"||c.state==="stopped")st="остановлен";else if(c.handled||["leave_wait","leaving","arrested"].includes(c.state))st="оформлен";else if(c.state==="drive"&&canStop(c))st=c.x>790-c.len/2?"проехал · догнать":"на подходе"}
+    const go=st==="на подходе"||st.indexOf("догнать")>=0;h+=`<div class="rl ${go?"go":""} ${st==="ушёл"?"gone":""}" ${go?`data-stop="${l.id}"`:""}><span>${l.plate}</span><i>${l.kmh} км/ч · ${st}${go?" 🛑":""}</i></div>`}
+  h+=`<div style="margin-top:3px;color:#9ad9b0">👮 Коллеги оформили: ${S.colDone||0}</div>`;
+  if(h!==radarHtml){radarHtml=h;$('radarbox').innerHTML=h}
+}
+function hud(){
+  const rep=Math.round(G.rep);
+  $('hDay').textContent=G.state==='title'?'—':`${G.day} / 5`;
+  const cl=Math.min(SHIFT_MIN,Math.floor(S.clock));
+  $('hTime').textContent=String(9+Math.floor(cl/60)).padStart(2,'0')+':'+String(cl%60).padStart(2,'0');
+  $('hTimeBar').style.width=(S.clock/SHIFT_MIN*100)+'%';
+  $('hRep').textContent=rep;$('hRepBar').style.width=rep+'%';
+  $('hRepBar').style.background=rep>50?'var(--green)':rep>25?'var(--amber)':'var(--red)';
+  $('hPlan').textContent=`${S.protocols} / ${S.plan}`;$('hPlanBar').style.width=Math.min(100,S.protocols/S.plan*100)+'%';
+  $('hCash').textContent=money(G.cash+0);$('hAlco').textContent=S.alco;
+  $('hSusp').textContent=G.susp+'%';$('hSuspBar').style.width=G.susp+'%';
+  $('hLove').textContent='❤ '+G.love;$('hLoveBar').style.width=G.love+'%';$('hStatus').textContent=G.status;
+  $('tip').textContent=G.state==='play'?(S.sel?'Кнопка «Остановить» над машиной (или Пробел) — СТОП жезлом':'Клик по машине, едущей на тебя — замер радаром · иконки над людьми на тротуаре — встречи'):'';
+  $('tip').style.display=G.state==='play'?'block':'none';
+}
+function toggleMute(){muted=!muted;$('hSnd').textContent=muted?'🔇':'🔊'}
+$('mute').addEventListener('click',()=>{toggleMute();ac()});
+$('zbtn').addEventListener('click',e=>{e.stopPropagation();togglePause()});
+let pedsOn=false;
+function togglePeds(){pedsOn=!pedsOn;$('pbtn').textContent=pedsOn?'🚶 Люди: вкл (P)':'🚶 Люди: выкл (P)';if(!pedsOn&&S)S.peds.length=0}
+$('pbtn').addEventListener('click',e=>{e.stopPropagation();togglePeds()});
+const VIEWS=['за спиной','от 1-го лица','обзор'];
+function cycleView(){const v=(Scene3D.getView()+1)%3;Scene3D.setView(v);$('vbtn').textContent='🎥 Камера: '+VIEWS[v]+' (V)'}
+$('vbtn').addEventListener('click',e=>{e.stopPropagation();cycleView()});
+$('radarbox').addEventListener('click',e=>{const b=e.target.closest('[data-stop]');if(!b||!S||G.state!=='play'||paused)return;ac();const c=S.cars.find(x=>String(x.id)===b.dataset.stop);if(c){S.sel=c;stopCar(c)}});
+LAB.addEventListener('click',e=>{const b=e.target.closest('[data-stop]');if(!b||!S||G.state!=='play'||paused)return;ac();const v=b.dataset.stop;const c=v==='sel'?S.sel:S.cars.find(x=>String(x.id)===v);if(c){S.sel=c;stopCar(c)}});
+
+/* ================= boot ================= */
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;try{update(dt)}catch(e){console.error(e)}requestAnimationFrame(loop)}
+try{Scene3D.usePack=PSX;Scene3D.init(cvs)}catch(e){console.error(e);$('nogl').style.display='block';cvs.style.display='none'}
+newGame();newShift(true);G.state='title';render();
+requestAnimationFrame(loop);
+window.__dbg={step:update,get G(){return G},get S(){return S},makeCar,startCareer,openPed,PEDDEF};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+Симулятор ГАИшника — материалы и лицензии
+
+Код игры: сделан в Claude Code.
+Движок: three.js (MIT) — https://threejs.org
+Текстуры (асфальт, снег, плитка, бетон) и HDR-окружение: Poly Haven, лицензия CC0 — https://polyhaven.com
+Пак «Russian vehicles low poly pixel art» (ВАЗ, УАЗ, ЛиАЗ): MadMedicSoft, лицензия CC0 (см. lib/rv/credits.txt)
+Модель инспектора: предоставлена пользователем (lib/models/cop.glb) — проверьте условия использования, если выкладываете публично.
+Шрифты: Google Fonts (Russo One, Roboto Condensed).
