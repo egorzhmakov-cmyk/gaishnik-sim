@@ -541,7 +541,8 @@ function onStopped(c){
   if(c.measured-LIMIT>20){reveal(I,'speed');logLine(I,'bad',`📡 Радар зафиксировал +${c.measured-LIMIT} км/ч — нарушение выявлено.`)}
   render();
 }
-function reveal(I,k){if(I.found.has(k))return;I.found.add(k);if(!I.off.has(k))I.sel.add(k)}
+let autoSel=(function(){try{return localStorage.getItem('gai_auto')!=='0'}catch(e){return true}})();
+function reveal(I,k){if(I.found.has(k))return;I.found.add(k);if(autoSel&&!I.off.has(k))I.sel.add(k)}
 
 /* ================= pedestrians ================= */
 const PEDKINDS={
@@ -703,6 +704,7 @@ function renderTitle(){
    <div class="rule"><b>5 · Делишки.</b> Подброс, «штраф в карман», флирт-предложения, взятки. Подозрение УСБ растёт — на 100% вас берут с поличным.</div>
    <div class="rule"><b>6 · Карьера.</b> План смены, репутация (ниже 10 — увольнение), премия, статус, казино. Камера: клавиша <b>V</b> (за спиной / от первого лица / обзор).</div>
   </div>
+  <div class="row" style="margin-bottom:10px"><button class="btn sec" data-act="autotog">${autoSel?'✅ Выявленные нарушения отмечаются автоматически':'✋ Режим «вручную»: ищи и отмечай нарушения сам'} <small style="opacity:.7">(нажми, чтобы переключить)</small></button></div>
   <div class="row"><button class="btn" data-act="start" style="font-size:20px;padding:12px 28px">🚓 Заступить на службу</button></div>
   <p style="text-align:center;color:var(--mute);margin:12px 0 0">${best?'Лучший результат: <b style="color:var(--amber)">'+best+'</b> очков':'Пока нет рекордов — стань первым.'} · Звук: M</p></div>`);
 }
@@ -732,7 +734,7 @@ function renderInspect(){
   const tc=m=>`+${timeCost(m).toFixed(1).replace('.0','')} мин`;
   let sum=0,arrest=false;
   const checks=ORDER.map(k=>{
-    const on=I.sel.has(k),fd=I.found.has(k);
+    const on=I.sel.has(k),fd=autoSel&&I.found.has(k);
     let fine=k==='speed'?speedFine(c.measured):VIOL[k].fine;
     if(on){sum+=fine;if(VIOL[k].arrest)arrest=true}
     const label=k==='speed'?`Превышение скорости (+${m>0?m:0} км/ч)`:VIOL[k].t;
@@ -744,7 +746,8 @@ function renderInspect(){
     <div class="row" style="margin-top:10px;justify-content:flex-start">
       <button class="btn red" data-act="take">💵 Взять и отпустить</button>
       <button class="btn green" data-act="refuse">🚫 Отказаться и оформить протокол</button></div></div>`:`
-    <div class="verdict"><b>Протокол: нарушения</b> <small style="color:var(--mute)">· выявленные проверками пункты подсвечены и отмечены автоматически — галочку можно снять</small>
+    <div class="verdict"><div class="row" style="justify-content:space-between"><div><b>Протокол: нарушения</b> <small style="color:var(--mute)">${autoSel?'· выявленные проверками пункты подсвечены и отмечены автоматически — галочку можно снять':'· режим «вручную»: читай результаты проверок и отмечай нарушения сам'}</small></div>
+      <button class="btn sec" data-act="autotog" style="font-size:13px;padding:5px 10px">${autoSel?'✅ Автоотметка: вкл':'✋ Вручную (автоотметка выкл)'}</button></div>
       <div class="checks">${checks}</div>
       <div class="row" style="justify-content:space-between"><div class="vsum">Выбрано: <b>${money(sum)}</b>${arrest?' · <b style="color:var(--red)">задержание</b>':''}</div>
       <div class="row"><button class="btn" data-act="protocol" ${I.sel.size?'':'disabled'}>📝 Оформить протокол</button>
@@ -961,6 +964,10 @@ ov.addEventListener('click',e=>{
   switch(a){
     case 'start':startCareer();break;
     case 'tog':{sfx.click();const k=b.dataset.k;if(I.sel.has(k)){I.sel.delete(k);if(I.found.has(k))I.off.add(k)}else{I.sel.add(k);I.off.delete(k)}renderInspect();break}
+    case 'autotog':{autoSel=!autoSel;safeSet('gai_auto',autoSel?'1':'0');sfx.click();
+      if(G.state==='title'){renderTitle();break}
+      if(I&&I.car&&!I.ped){if(autoSel)for(const k of I.found)if(!I.off.has(k))I.sel.add(k);renderInspect()}
+      break}
     case 'docs':doDocs(I);renderInspect();break;
     case 'inspect':doInspect(I);renderInspect();break;
     case 'trunk':doTrunk(I);renderInspect();break;
