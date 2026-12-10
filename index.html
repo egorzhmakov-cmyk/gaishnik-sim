@@ -748,6 +748,7 @@ const ov=$('ov');
 function showOv(html){const s=ov.scrollTop;ov.innerHTML=html;ov.classList.add('show');ov.scrollTop=s}
 function hideOv(){ov.classList.remove('show');ov.innerHTML=''}
 function render(){
+  if(G.state!=='office')deskHide();
   if(G.state==='title')return renderTitle();
   if(G.state==='inspect'){
     if(S.cur.ped)return S.cur.stage==='result'?renderResult():renderPed();
@@ -1710,6 +1711,8 @@ function genClient(){
 function startOffice(){startScene("office")}
 function renderOffice(){
   const o=S.off,c=o.cur;
+  if(o.desk&&!o.special){deskRender();return}
+  if(o.mode==='boss')deskRoom();else if(!o.desk)deskHide();
   const dots=Array.from({length:o.n},(_,i)=>i<o.served?'●':i===o.served?'◉':'○').join(' ');
   const opts=o.res?`<div class="bubble" style="margin:0 0 10px;font-style:normal">${o.res.res}</div><div>${fxText(o.res.fx)}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="life" data-k="ofcnext">${o.served>=o.n?'Закрыть окно и подвести итоги':'Следующий клиент'}</button></div>`
    :`<div class="acts">`+c.opts.map((p,i)=>`<button class="btn ${p.bribe?'red':'blue'}" data-act="life" data-k="ofc" data-i="${i}" ${p.need&&G.cash<p.need?"disabled":""}>${p.t}<br><small>${p.sub||''}</small></button>`).join('')+`</div>`;
@@ -1732,6 +1735,7 @@ function officeAct(i){
 }
 function officeNext(){
   const o=S.off;
+  if(o.desk){deskAfterSpecial();return}
   if(o.served>=o.n){endOffice();return}
   o.res=null;o.cur=genClient();renderOffice();
 }
@@ -1921,9 +1925,315 @@ function locSelHtml(){const cur=G.nextLoc||'road';
 function startScene(mode){
   const M=MODES[mode];LF().loc=mode;LF().stats[mode]=(LF().stats[mode]||0)+1;if(mode==='office')LF().stats.office=LF().stats.office||0;
   newShift(false);S.off={mode,i:0,n:M.n,served:0,gray:0,bonus:0,mistakes:0,cur:null,res:null,log:[]};S.plan=M.n;S.cur=null;
-  G.state='office';S.off.cur=genScene(mode);hideOv();render();toast(M.label+': '+(mode==='office'?'экзамены, номера, регистрации, мини-игры.':mode==='dtp'?'аварии, парковки, эвакуатор.':'интриги и повышение.'),'good');
+  G.state='office';if(mode==='office'){startDesk();return}S.off.cur=genScene(mode);hideOv();render();toast(M.label+': '+(mode==='office'?'экзамены, номера, регистрации, мини-игры.':mode==='dtp'?'аварии, парковки, эвакуатор.':'интриги и повышение.'),'good');
 }
 function genScene(mode){return mode==='dtp'?genDtp():mode==='boss'?genBoss():genClient()}
+
+/* ================= LIFE 3: кабинет регистрации (в духе Papers, Please) ================= */
+const DESK_CSS=`
+#dk{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;background:#1a2230;color:#e8eefc;font-family:'Roboto Condensed','Arial Narrow',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#dk.show{display:flex}
+.dk-wall{position:relative;flex:0 0 40%;min-height:0;background:linear-gradient(#cfc9b0 0 52%,#7d8f7a 52% 100%);border-bottom:6px solid #4a3a2a;overflow:hidden}
+.dk-wall::after{content:'';position:absolute;left:0;right:0;bottom:0;height:10px;background:#5b4a38}
+.dk-decor{position:absolute;inset:0;pointer-events:none}
+.dk-win{position:absolute;left:50%;top:14%;width:min(380px,44%);height:78%;transform:translateX(-50%);background:linear-gradient(#9fc4d8,#cfe6ee);border:8px solid #4a3a2a;border-radius:6px 6px 0 0;box-shadow:inset 0 0 20px #0006;overflow:hidden}
+.dk-win::before{content:'';position:absolute;inset:0;background:linear-gradient(120deg,#ffffff22 0 30%,transparent 30% 60%,#ffffff18 60% 70%,transparent 70%)}
+.dk-person{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:62%;text-align:center}
+.dk-head{font-size:min(8vw,84px);line-height:1;filter:drop-shadow(0 4px 4px #0006)}
+.dk-body{margin:-6px auto 0;width:78%;height:min(14vh,90px);border-radius:46% 46% 0 0;background:var(--coat,#556);box-shadow:inset 0 8px 14px #0004}
+.dk-bubble{position:absolute;left:calc(50% + min(190px,22%) + 12px);top:22%;max-width:25%;background:#fffbe9;color:#111;border:3px solid #111;border-radius:12px;padding:8px 10px;font-size:14px;font-style:italic;line-height:1.25;box-shadow:3px 3px 0 #0006;z-index:2}
+.dk-bubble.l{left:auto;right:calc(50% + min(190px,22%) + 12px)}
+.dk-clock{position:absolute;left:6%;top:12%;width:64px;height:64px;border-radius:50%;background:#fff;border:5px solid #333;display:grid;place-items:center;font:700 13px 'Russo One',sans-serif;color:#222}
+.dk-port{position:absolute;right:7%;top:10%;width:72px;height:92px;background:#6b5333;border:5px solid #3a2a18;display:grid;place-items:center;font-size:44px}
+.dk-cal{position:absolute;left:20%;top:14%;width:54px;height:62px;background:#fff;border:2px solid #aaa;text-align:center;color:#c00;font:700 12px 'Russo One'}
+.dk-plant{position:absolute;right:20%;bottom:6px;font-size:54px}
+.dk-bar{position:absolute;top:0;left:0;right:0;display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px;background:#111c;z-index:4;align-items:center}
+.dk-chip{background:#0b1224;border:1px solid #2a3a5e;border-radius:8px;padding:3px 9px;font-size:13px;white-space:nowrap}
+.dk-chip b{font-family:'Russo One',sans-serif;font-weight:400;color:#ffb703;margin-left:4px}
+.dk-bar .btn{padding:4px 10px;font-size:13px;border-radius:8px}
+.dk-desk{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:30% 1fr 24%;gap:10px;padding:10px 12px;background:repeating-linear-gradient(90deg,#6e4b2c 0 90px,#664427 90px 92px),#6e4b2c;box-shadow:inset 0 10px 18px #0007}
+.dk-tray,.dk-mid,.dk-act{background:#00000026;border-radius:10px;padding:8px;overflow:auto}
+.dk-ttl{font-size:12px;letter-spacing:.08em;color:#e5d2b0;text-transform:uppercase;margin-bottom:6px}
+.dk-doc{display:flex;align-items:center;gap:8px;background:#f4ecd8;color:#222;border:2px solid #b9a77f;border-radius:6px;padding:7px 9px;margin-bottom:6px;cursor:pointer;box-shadow:2px 2px 0 #0005;font-weight:700;transform:rotate(var(--r,0deg))}
+.dk-doc:hover{background:#fff8e4}
+.dk-doc small{display:block;font-weight:400;color:#6b5f44;font-size:11px}
+.dk-doc.seen{opacity:.75}
+.dk-note{font-size:13px;background:#f4ecd8;color:#222;border-left:4px solid #888;border-radius:4px;padding:5px 8px;margin-bottom:5px;line-height:1.25}
+.dk-note.ok{border-color:#16a34a}.dk-note.bad{border-color:#dc2626;background:#fde8e8}.dk-note.info{border-color:#2563eb}
+.dk-act .b{display:block;width:100%;margin-bottom:6px;text-align:left;font-size:14px;padding:9px 10px}
+.dk-stamp{display:block;width:100%;margin-bottom:8px;padding:12px 8px;border:4px solid;border-radius:8px;font:700 18px 'Russo One',sans-serif;letter-spacing:.06em;background:#0000;cursor:pointer;transform:rotate(-2deg);text-align:center}
+.dk-stamp.ok{color:#15803d;border-color:#15803d;background:#dcfce7}.dk-stamp.no{color:#b91c1c;border-color:#b91c1c;background:#fee2e2}
+.dk-stamp:disabled{opacity:.4}
+.dk-paper{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,94%);max-height:94%;overflow:auto;background:#f7f1de;color:#1d1a12;border:3px solid #a8946a;border-radius:6px;padding:14px 16px;box-shadow:6px 8px 0 #0007;z-index:5}
+.dk-paper h3{margin:0 0 8px;font-family:'Russo One',sans-serif;font-weight:400;font-size:18px;display:flex;justify-content:space-between;gap:10px}
+.dk-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dotted #b9a77f;align-items:center}
+.dk-row span:first-child{color:#6b5f44;font-size:13px}
+.dk-f{font-weight:700;padding:2px 6px;border-radius:4px;cursor:pointer;border:2px solid transparent;font-size:16px}
+.dk-f:hover{background:#ffe9a8}
+.dk-f.m{background:#fde047;border-color:#ca8a04}
+.dk-f.photo{font-size:52px;line-height:1}
+.dk-modal{position:absolute;inset:0;background:#0008;display:grid;place-items:center;z-index:6;padding:10px}
+.dk-modal .dk-paper{position:static;transform:none}
+.dk-rule{padding:5px 0;border-bottom:1px dotted #b9a77f;font-size:14px}
+.dk-rule .nw{background:#dc2626;color:#fff;border-radius:4px;font-size:10px;padding:1px 5px;margin-left:6px}
+.dk-result{position:absolute;inset:0;display:grid;place-items:center;z-index:7;background:#0007}
+.dk-resbox{background:#f7f1de;color:#1d1a12;border:3px solid #a8946a;border-radius:10px;padding:16px 18px;max-width:min(520px,94%);text-align:center;box-shadow:6px 8px 0 #0007}
+.dk-big{font:700 30px 'Russo One',sans-serif;border:5px solid;border-radius:8px;padding:2px 14px;display:inline-block;transform:rotate(-4deg);margin-bottom:8px}
+.dk-big.ok{color:#15803d;border-color:#15803d}.dk-big.no{color:#b91c1c;border-color:#b91c1c}
+html.m .dk-wall{flex:0 0 34%}
+html.m .dk-bar{padding:3px 5px;gap:4px}html.m .dk-chip{font-size:10px;padding:2px 6px}html.m .dk-bar .btn{font-size:11px;padding:3px 7px}
+html.m .dk-clock,html.m .dk-cal,html.m .dk-port,html.m .dk-plant{display:none}
+html.m .dk-win{top:26px;height:calc(100% - 26px);width:34%}
+html.m .dk-bubble{font-size:11px;padding:5px 7px;max-width:28%;left:calc(50% + 17% + 8px);top:30px}
+html.m .dk-head{font-size:44px}html.m .dk-body{height:34px}
+html.m .dk-desk{grid-template-columns:30% 1fr 25%;gap:5px;padding:5px}
+html.m .dk-doc{padding:4px 6px;font-size:12px;margin-bottom:4px}html.m .dk-doc small{display:none}
+html.m .dk-note{font-size:11px;padding:3px 6px}
+html.m .dk-stamp{font-size:13px;padding:7px 4px;margin-bottom:5px;border-width:3px}
+html.m .dk-act .b{font-size:11px;padding:6px 7px;margin-bottom:4px}
+html.m .dk-paper{padding:8px 10px;max-height:98%}html.m .dk-paper h3{font-size:14px;margin-bottom:4px}
+html.m .dk-row{padding:2px 0}html.m .dk-f{font-size:13px;padding:1px 4px}html.m .dk-f.photo{font-size:34px}
+html.m .dk-rule{font-size:12px;padding:3px 0}
+`;
+(function(){const st=document.createElement('style');st.textContent=DESK_CSS;document.head.appendChild(st);
+  const el=document.createElement('div');el.id='dk';document.body.appendChild(el)})();
+const $dk=()=>document.getElementById('dk');
+function deskHide(){const e=$dk();if(e)e.classList.remove('show')}
+
+/* --- правила --- */
+const FEE={lic:2000,reg:1500};
+const RULES=[
+  {id:'name',lvl:1,svc:['lic','reg'],t:'ФИО во всех документах совпадает с паспортом.'},
+  {id:'dob',lvl:1,svc:['lic'],t:'Дата рождения в медсправке и паспорте совпадает.'},
+  {id:'vin',lvl:1,svc:['reg'],t:'VIN в ПТС, договоре и полисе ОСАГО совпадает.'},
+  {id:'medexp',lvl:2,svc:['lic'],t:'Медсправка выдана не позже года назад, заключение «годен».'},
+  {id:'osago',lvl:2,svc:['reg'],t:'Полис ОСАГО действует на сегодняшнюю дату.'},
+  {id:'fee',lvl:3,svc:['lic','reg'],t:'Квитанция на сумму госпошлины: права — 2 000 ₽, регистрация — 1 500 ₽.'},
+  {id:'buyer',lvl:3,svc:['reg'],t:'Покупатель в договоре — это заявитель (по паспорту).'},
+  {id:'exam',lvl:4,svc:['lic'],t:'В экзаменационном листе результат «Сдал».'},
+  {id:'wanted',lvl:4,svc:['reg'],t:'VIN не числится в ориентировке «розыск» (см. «Ориентировки»).'},
+  {id:'photo',lvl:5,svc:['lic','reg'],t:'Фото в паспорте совпадает с лицом заявителя.'},
+  {id:'age',lvl:5,svc:['lic'],t:'Заявителю на права должно быть не меньше 18 лет.'},
+  {id:'seal',lvl:6,svc:['lic'],t:'Печать клиники в медсправке — из списка аккредитованных (см. «Ориентировки»).'}];
+const RULE_BY=Object.fromEntries(RULES.map(r=>[r.id,r]));
+const EXCUSE={
+  name:['Это опечатка, я везде один и тот же человек!','В паспорте поменяли букву, а в справке — нет. Сама бюрократия виновата.'],
+  dob:['Врач ошибся, бывает.','Я переписывал дату, наверное, что-то спутал.'],
+  vin:['Продавец говорил, что номер «почти тот же».','Это просто цифры устали, смотрите на машину, а не на бумаги.'],
+  medexp:['Справка свежая, просто врач дату поставил в старом штампе.','Я здоров как бык! Какие сроки?'],
+  osago:['Я только вчера продлил, просто бумага ещё не пришла.','Полис электронный, там дата не видна.'],
+  fee:['Я заплатил, сколько сказали в банке!','Сумма там маленькая, но я платил от души.'],
+  buyer:['Это я! Просто договор оформлял брат.','Машину купил для меня тесть, он оформил на себя.'],
+  exam:['Я сдал, просто препод поставил «не сдал» по ошибке.','Результат поправят, там просто баллы пересчитывают.'],
+  wanted:['Я ничего не знаю, мне машину продали!','Это совпадение, какие ориентировки?'],
+  photo:['Это я, просто в паспорте я «до диеты».','Это старая фотография, я похудел.'],
+  age:['Мне почти восемнадцать, у меня справка!','Мама разрешила, я уже взрослый.'],
+  seal:['Эта клиника рядом с домом, ничего не знаю про аккредитацию.','Печать как печать, чего вы придираетесь?']};
+const OK_LINES=['Всё в порядке, проверяйте.','Всё взял, всё оплатил, всё правильно.','Только быстро, пожалуйста, у меня парковка платная.'];
+
+/* --- генерация заявителя --- */
+const D17=()=>{const A='ABCDEFGHJKLMNPRSTUVWXYZ0123456789';let s='';for(let i=0;i<17;i++)s+=A[rint(0,A.length-1)];return s};
+const dd=d=>fdate(d);
+function addD(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r}
+function tweakName(full){const ch={'о':'а','а':'о','е':'и','и':'е','в':'б','н':'м','с':'е','к':'х','л':'п','р':'в'};const a=full.split(' ');const w=a[0],i=rint(1,Math.max(1,w.length-2));const c=w[i];a[0]=w.slice(0,i)+(ch[c]||'е')+w.slice(i+1);return a.join(' ')}
+function tweakDate(s){const [d,m,y]=s.split('.');const k=rint(0,2);return k===0?`${String((+d%27)+1).padStart(2,'0')}.${m}.${y}`:k===1?`${d}.${String((+m%11)+1).padStart(2,'0')}.${y}`:`${d}.${m}.${+y+rint(1,3)}`}
+function tweakVin(v){const i=rint(3,15),c=v[i];const r={'8':'B','B':'8','0':'O','O':'0','1':'I','I':'1','5':'S','S':'5'}[c]||(c==='9'?'8':String.fromCharCode(c.charCodeAt(0)+1));return v.slice(0,i)+r+v.slice(i+1)}
+const GL=['😀','🙂','😐','🧔','👱','👨','👩','👵','👴','🧑','👩‍🦰','👨‍🦱'];
+const CARS=['Lada Vesta','Kia Rio','Hyundai Solaris','ВАЗ-2107','Toyota Camry','Skoda Octavia','Renault Logan','УАЗ Патриот'];
+function deskBulletin(){return{wanted:[D17(),D17(),D17()],clinics:['ПЛ-07','ПЛ-12','ПЛ-31','ПЛ-44']}}
+function genApplicant(D){
+  const lvl=D.level,today=todayD(),svc=chance(.52)?'lic':'reg';
+  const act=RULES.filter(r=>r.lvl<=lvl&&r.svc.includes(svc));
+  const P=pname();const bY=rint(1962,2003),bm=rint(1,12),bd=rint(1,28);
+  const dob=`${String(bd).padStart(2,'0')}.${String(bm).padStart(2,'0')}.${bY}`;
+  const full=P.full,face=P.face;
+  const pass=[{k:'fio',l:'ФИО',v:full,kind:'name'},{k:'dob',l:'Дата рождения',v:dob,kind:'dob'},{k:'num',l:'Серия, номер',v:`${rint(10,99)} ${rint(10,99)} ${rint(100000,999999)}`,kind:'text'},{k:'iss',l:'Выдан',v:dd(addD(today,-rint(800,6000))),kind:'text'}];
+  const vin=D17(),car=pick(CARS),year=rint(2003,2024);
+  const clinic=pick(D.bull.clinics);
+  const docs=[{id:'pass',t:'Паспорт',i:'🪪',f:pass,photo:face}];
+  if(svc==='lic'){
+    docs.push({id:'med',t:'Медицинская справка',i:'🩺',f:[{k:'fio',l:'ФИО',v:full,kind:'name'},{k:'dob',l:'Дата рождения',v:dob,kind:'dob'},{k:'iss',l:'Выдана',v:dd(addD(today,-rint(20,300))),kind:'medDate'},{k:'con',l:'Заключение',v:'Годен',kind:'concl'},{k:'cl',l:'Печать клиники',v:clinic,kind:'clinic'}]});
+    docs.push({id:'fee',t:'Квитанция (пошлина)',i:'🧾',f:[{k:'fio',l:'Плательщик',v:full,kind:'name'},{k:'sum',l:'Сумма',v:FEE.lic+' ₽',kind:'sum'},{k:'dt',l:'Дата оплаты',v:dd(addD(today,-rint(0,5))),kind:'text'}]});
+    docs.push({id:'exam',t:'Экзаменационный лист',i:'📝',f:[{k:'fio',l:'ФИО',v:full,kind:'name'},{k:'res',l:'Результат',v:'Сдал',kind:'exam'},{k:'sc',l:'Баллы',v:String(rint(18,20))+' из 20',kind:'text'}]});
+  }else{
+    const seller=pname().full;
+    docs.push({id:'ptc',t:'ПТС (паспорт ТС)',i:'📘',f:[{k:'car',l:'Марка',v:car+', '+year,kind:'text'},{k:'vin',l:'VIN',v:vin,kind:'vin'},{k:'own',l:'Последний владелец',v:seller,kind:'text'}]});
+    docs.push({id:'dog',t:'Договор купли-продажи',i:'📃',f:[{k:'sel',l:'Продавец',v:seller,kind:'text'},{k:'buy',l:'Покупатель',v:full,kind:'buyer'},{k:'vin',l:'VIN',v:vin,kind:'vin'},{k:'pr',l:'Цена',v:money(rint(80,900)*1000),kind:'text'}]});
+    docs.push({id:'osago',t:'Полис ОСАГО',i:'🛡',f:[{k:'fio',l:'Страхователь',v:full,kind:'name'},{k:'vin',l:'VIN',v:vin,kind:'vin'},{k:'until',l:'Действует до',v:dd(addD(today,rint(40,330))),kind:'until'}]});
+    docs.push({id:'fee',t:'Квитанция (пошлина)',i:'🧾',f:[{k:'fio',l:'Плательщик',v:full,kind:'name'},{k:'sum',l:'Сумма',v:FEE.reg+' ₽',kind:'sum'},{k:'dt',l:'Дата оплаты',v:dd(addD(today,-rint(0,5))),kind:'text'}]});
+  }
+  const get=(d,k)=>docs.find(x=>x.id===d).f.find(x=>x.k===k);
+  // подмена нарушений
+  const errs=[];const maxE=lvl<=2?1:2;let n=chance(.42)?0:(chance(.35)&&maxE>1?2:1);
+  const pool=[...act].sort(()=>Math.random()-.5);
+  for(const r of pool){if(errs.length>=n)break;
+    if(r.id==='name'){const doc=pick(docs.filter(x=>x.id!=='pass'&&x.f.some(f=>f.k==='fio')));const f=doc.f.find(f=>f.k==='fio');f.v=tweakName(f.v);errs.push({rule:'name',doc:doc.id,field:'fio'})}
+    else if(r.id==='dob'){get('med','dob').v=tweakDate(dob);errs.push({rule:'dob',doc:'med',field:'dob'})}
+    else if(r.id==='vin'){const d2=pick(['ptc','dog','osago']);const f=get(d2,'vin');f.v=tweakVin(f.v);errs.push({rule:'vin',doc:d2,field:'vin'})}
+    else if(r.id==='medexp'){if(chance(.5)){get('med','iss').v=dd(addD(today,-rint(400,900)))}else{get('med','con').v='Не годен'}errs.push({rule:'medexp',doc:'med',field:'iss'})}
+    else if(r.id==='osago'){get('osago','until').v=dd(addD(today,-rint(2,200)));errs.push({rule:'osago',doc:'osago',field:'until'})}
+    else if(r.id==='fee'){get('fee','sum').v=(svc==='lic'?pick([1000,1500,200,20000,500]):pick([500,1000,2000,15000]))+' ₽';errs.push({rule:'fee',doc:'fee',field:'sum'})}
+    else if(r.id==='buyer'){get('dog','buy').v=pname().full;errs.push({rule:'buyer',doc:'dog',field:'buy'})}
+    else if(r.id==='exam'){get('exam','res').v='Не сдал';get('exam','sc').v=rint(6,14)+' из 20';errs.push({rule:'exam',doc:'exam',field:'res'})}
+    else if(r.id==='wanted'){const w=pick(D.bull.wanted);for(const d2 of ['ptc','dog','osago'])get(d2,'vin').v=w;errs.push({rule:'wanted',doc:'ptc',field:'vin'})}
+    else if(r.id==='photo'){docs[0].photo=pick(GL.filter(g=>g!==face));errs.push({rule:'photo',doc:'pass',field:'photo'})}
+    else if(r.id==='age'){const y=today.getFullYear()-rint(14,17);const nd=`${String(bd).padStart(2,'0')}.${String(bm).padStart(2,'0')}.${y}`;get('pass','dob').v=nd;get('med','dob').v=nd;errs.push({rule:'age',doc:'pass',field:'dob'})}
+    else if(r.id==='seal'){get('med','cl').v='ПЛ-'+rint(50,99);errs.push({rule:'seal',doc:'med',field:'cl'})}
+  }
+  const bad=errs.length>0,bribe=chance(bad?.28:.06)?(bad?rint(3,18)*1000:500):0;
+  const usb=bribe&&bad&&D.level>=2&&chance(.12);
+  return{svc,P,face,coat:pick(['#4b5563','#7c2d12','#1e3a8a','#365314','#581c87','#9f1239']),docs,errs,bribe,usb,
+    say:svc==='lic'?pick(['Здравствуйте, мне на права. Всё принёс.','Сдал экзамен, хочу получить удостоверение.','На права. Документы вот.']):pick(['Купил машину, хочу зарегистрировать.','Здравствуйте, нужно поставить авто на учёт.','Регистрация автомобиля, документы со мной.']),
+    asked:false,took:false}
+}
+/* --- состояние --- */
+function startDesk(){
+  const level=Math.min(7,1+Math.max(0,(LF().stats.office||0)-1));
+  const D={level,min:0,served:0,correct:0,cites:0,gray:0,notes:[],marked:new Set(),open:null,modal:null,reasons:false,client:null,res:null,bull:deskBulletin(),pay:0,special:false};
+  S.desk=D;const o=S.off;o.desk=1;o.n=9999;o.special=false;
+  G.state='office';hideOv();
+  D.modal='rules';D.first=1;deskNext(true);
+  toast('Кабинет регистрации: сверяйте документы с регламентом, ставьте штамп.','good');
+}
+function deskNext(first){
+  const D=S.desk,o=S.off;
+  if(D.min>=540&&!first){endOffice();return}
+  if(!first&&D.served>=3&&chance(.13)){o.special=true;o.res=null;o.cur=genClient();D.client=null;deskRender();renderOffice();return}
+  D.client=genApplicant(D);D.res=null;D.open=null;D.reasons=false;D.marked.clear();D.notes=[];D.min+=rint(6,10);
+  deskRender();
+}
+const lineOf=(k,t)=>`<div class="dk-note ${k}">${t}</div>`;
+const clk=m=>{const t=9*60+Math.min(m,540);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+function deskRoom(){const e=$dk();e.classList.add('show');
+  e.innerHTML=roomHtml('')+`<div class="dk-desk" style="grid-template-columns:1fr"><div class="dk-mid" style="display:grid;place-items:center;color:#e5d2b0">Кабинет начальника отдела</div></div>`}
+function roomHtml(inner){const D=S.desk;return `<div class="dk-wall"><div class="dk-decor"><div class="dk-clock">${D?clk(D.min):'09:00'}</div><div class="dk-cal">ДЕКАБРЬ<br><span style="font-size:22px">${todayD().getDate()}</span></div><div class="dk-port">🏛</div><div class="dk-plant">🪴</div></div>${inner}</div>`}
+function stampBtn(){return ''}
+function docPaper(D){
+  const d=D.client.docs[D.open];
+  const rows=d.f.map(f=>`<div class="dk-row"><span>${f.l}</span><span class="dk-f ${D.marked.has(d.id+'.'+f.k)?'m':''}" data-dk="mark" data-k="${d.id}.${f.k}">${f.v}</span></div>`).join('');
+  const photo=d.photo?`<div class="dk-row"><span>Фото</span><span class="dk-f photo ${D.marked.has(d.id+'.photo')?'m':''}" data-dk="mark" data-k="${d.id}.photo">${d.photo}</span></div>`:'';
+  return `<div class="dk-modal" data-dk="close"><div class="dk-paper"><h3><span>${d.i} ${d.t}</span><span class="btn sec" style="padding:2px 10px;cursor:pointer" data-dk="close">✕</span></h3><div style="color:#6b5f44;font-size:12px;margin-bottom:4px">Нажимайте на поля, которые хотите сверить (выделяются жёлтым). Потом — «🔎 Сверить выделенное».</div>${rows}${photo}<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-dk="check">🔎 Сверить выделенное (${D.marked.size})</button><button class="btn sec" data-dk="clear">Снять выделение</button></div></div></div>`;
+}
+function rulesModal(D){
+  const r=RULES.filter(x=>x.lvl<=D.level);
+  return `<div class="dk-modal" data-dk="close"><div class="dk-paper"><h3><span>📖 Регламент приёма (уровень ${D.level})</span><span class="btn sec" style="padding:2px 10px;cursor:pointer" data-dk="close">✕</span></h3>
+  <div style="font-size:13px;color:#6b5f44;margin-bottom:6px">Проверяйте документы по правилам. Ошибка — нарушение. Два первых прощаются, дальше штраф из зарплаты и репутация.</div>
+  <div class="dk-rule"><b>Права:</b> паспорт, мед. справка, квитанция, экзаменационный лист.</div><div class="dk-rule"><b>Регистрация ТС:</b> паспорт, ПТС, договор, ОСАГО, квитанция.</div>
+  ${r.map(x=>`<div class="dk-rule">▪ ${x.t}${x.lvl===D.level&&D.level>1?'<span class="nw">НОВОЕ</span>':''}<span style="color:#9a8f6e;font-size:11px"> (${x.svc.map(s=>s==='lic'?'права':'ТС').join(', ')})</span></div>`).join('')}
+  <div class="dk-rule" style="border:0">Отказ — выберите причину. «Задержать» — только за подделку (фото, печать, розыск).</div></div></div>`;
+}
+function bullModal(D){
+  return `<div class="dk-modal" data-dk="close"><div class="dk-paper"><h3><span>📌 Ориентировки на ${dd(todayD())}</span><span class="btn sec" style="padding:2px 10px;cursor:pointer" data-dk="close">✕</span></h3>
+  <div class="dk-rule"><b>Транспорт в розыске (VIN):</b>${D.bull.wanted.map(v=>`<div style="font-family:monospace;font-size:15px">${v}</div>`).join('')}</div>
+  <div class="dk-rule"><b>Аккредитованные клиники:</b> ${D.bull.clinics.join(', ')}</div>
+  <div class="dk-rule" style="border:0">Сегодня: ${dd(todayD())}. Возраст для прав — от 18 лет. Медсправка — не старше года.</div></div></div>`;
+}
+function deskRender(){
+  if(!S||!S.desk)return;
+  const D=S.desk,c=D.client,e=$dk();e.classList.add('show');
+  const bar=`<div class="dk-bar"><span class="dk-chip">🕘<b>${clk(D.min)}</b></span><span class="dk-chip">👥 принято<b>${D.served}</b></span><span class="dk-chip">✅ верно<b>${D.correct}</b></span><span class="dk-chip">⚠ нарушения<b>${D.cites}</b></span><span class="dk-chip">💰<b>${money(G.cash)}</b></span><span style="flex:1"></span><button class="btn sec" data-dk="rules">📖 Регламент</button><button class="btn sec" data-dk="bull">📌 Ориентировки</button><button class="btn sec" data-dk="save">💾</button>${D.served>=4?'<button class="btn red" data-dk="end">🚪 Закрыть окно</button>':''}</div>`;
+  const win=c?`<div class="dk-win"><div class="dk-person" style="--coat:${c.coat}"><div class="dk-head">${c.face}</div><div class="dk-body"></div></div></div><div class="dk-bubble ${D.res?'':''}">${D.res?D.res.say:(D.say||c.say)}</div>`:`<div class="dk-win"></div>`;
+  const wall=roomHtml(bar+win);
+  let desk='';
+  if(c){
+    const tray=c.docs.map((d,i)=>`<div class="dk-doc ${d.seen?'seen':''}" style="--r:${(i%3-1)*1.2}deg" data-dk="doc" data-i="${i}"><span style="font-size:22px">${d.i}</span><span>${d.t}<small>${d.f[0].v.length>20?'':''}открыть для сверки</small></span></div>`).join('');
+    const stamps=`<button class="dk-stamp ok" data-dk="ok" ${D.res?'disabled':''}>✔ ОДОБРИТЬ</button><button class="dk-stamp no" data-dk="no" ${D.res?'disabled':''}>✖ ОТКАЗАТЬ</button>`;
+    const extra=`<button class="btn sec b" data-dk="ask" ${D.res||c.asked?'disabled':''}>🗣 Спросить заявителя</button>${c.bribe&&c.asked&&!c.took?`<button class="btn red b" data-dk="env">💵 Взять конверт (${money(c.bribe)})</button>`:''}<button class="btn blue b" data-dk="hold" ${D.res?'disabled':''}>🚔 Задержать (подделка)</button>`;
+    desk=`<div class="dk-desk"><div class="dk-tray"><div class="dk-ttl">Документы заявителя</div>${tray}</div><div class="dk-mid"><div class="dk-ttl">Заметки по проверке</div>${D.notes.length?D.notes.join(''):lineOf('info','Откройте документ, отметьте поля и сверьте. Каждая сверка занимает время.')}</div><div class="dk-act"><div class="dk-ttl">Решение</div>${stamps}${extra}</div>`;
+    if(D.open!=null)desk+=docPaper(D);
+    if(D.reasons){desk+=`<div class="dk-modal" data-dk="close"><div class="dk-paper"><h3><span>Причина отказа</span><span class="btn sec" style="padding:2px 10px;cursor:pointer" data-dk="close">✕</span></h3>${RULES.filter(r=>r.lvl<=D.level&&r.svc.includes(c.svc)).map(r=>`<div class="dk-rule"><button class="btn sec" style="width:100%;text-align:left" data-dk="reason" data-id="${r.id}">${r.t}</button></div>`).join('')}<div class="dk-rule" style="border:0"><button class="btn red" style="width:100%" data-dk="reason" data-id="_none">Без указания причины</button></div></div></div>`}
+    if(D.res){desk+=`<div class="dk-result"><div class="dk-resbox"><div class="dk-big ${D.res.ok?'ok':'no'}">${D.res.stamp}</div><div style="font-size:15px;margin:6px 0">${D.res.msg}</div><div>${fxText(D.res.fx)}</div>${D.res.cite?`<div class="dk-note bad" style="text-align:left;margin-top:6px">⚠ Нарушение №${D.cites}${D.cites<=2?' — предупреждение (первые два прощаются)':' — штраф 500 ₽ и −1 к репутации'}</div>`:''}<div style="margin-top:10px"><button class="btn" data-dk="next">Следующий заявитель</button></div></div></div>`}
+  }else desk=`<div class="dk-desk" style="grid-template-columns:1fr"><div class="dk-mid" style="display:grid;place-items:center">Окно закрыто. Идёт следующий заявитель…</div></div>`;
+  if(D.modal==='rules')desk+=rulesModal(D);if(D.modal==='bull')desk+=bullModal(D);
+  e.innerHTML=wall+desk;
+}
+/* --- сверка --- */
+function cmpField(D,key){
+  const [did,fk]=key.split('.');const c=D.client,d=c.docs.find(x=>x.id===did);
+  if(fk==='photo')return{kind:'photo',v:d.photo,did,doc:d,label:'Фото в паспорте'};
+  const f=d.f.find(x=>x.k===fk);return{kind:f.kind,v:f.v,did,doc:d,label:d.t+': '+f.l,f};
+}
+function deskCheck(){
+  const D=S.desk,c=D.client,today=todayD();if(!D.marked.size){D.notes.unshift(lineOf('info','Ничего не выделено. Нажмите на поля документа.'));deskRender();return}
+  const items=[...D.marked].map(k=>cmpField(D,k));const out=[];
+  D.min+=Math.max(2,Math.ceil(items.length*1.5));
+  const group=k=>items.filter(x=>x.kind===k);
+  for(const k of ['name','dob','vin']){const g=group(k);
+    if(g.length>=2){const all=g.every(x=>x.v===g[0].v);
+      out.push(all?lineOf('ok',`✔ ${g.map(x=>x.label).join(' ↔ ')}: совпадают.`):lineOf('bad',`✘ ${g.map(x=>x.label+' «'+x.v+'»').join(' ↔ ')}: НЕ совпадают.`))}
+    if(g.length&&k==='vin'&&D.level>=4){const w=D.bull.wanted.includes(g[0].v);out.push(w?lineOf('bad',`🚨 VIN ${g[0].v} числится в розыске!`):lineOf('ok','VIN в ориентировках не найден.'))}
+    if(g.length&&k==='dob'&&D.level>=5&&c.svc==='lic'){const pv=g.find(x=>x.did==='pass');if(pv){const y=+pv.v.split('.')[2],age=today.getFullYear()-y;out.push(age<18?lineOf('bad',`Возраст по дате ${pv.v}: меньше 18 (${age}).`):lineOf('ok',`Возраст по дате ${pv.v}: ${age} лет.`))}}}
+  for(const x of items){
+    if(x.kind==='buyer'){const p=c.docs[0].f[0].v;out.push(x.v===p?lineOf('ok','Покупатель = заявитель.'):lineOf('bad',`Покупатель «${x.v}» не совпадает с паспортом «${p}».`))}
+    else if(x.kind==='medDate'){const [d,m,y]=x.v.split('.');const days=(today-new Date(+y,+m-1,+d))/864e5;out.push(days>365?lineOf('bad',`Справка выдана ${x.v}, старше года.`):lineOf('ok',`Справка выдана ${x.v}: не старше года.`))}
+    else if(x.kind==='concl')out.push(x.v==='Годен'?lineOf('ok','Заключение: годен.'):lineOf('bad','Заключение: НЕ годен.'))
+    else if(x.kind==='sum'){const need=FEE[c.svc];const v=parseInt(x.v);out.push(v===need?lineOf('ok',`Сумма ${x.v}: верно.`):lineOf('bad',`Сумма ${x.v}, а положено ${money(need)}.`))}
+    else if(x.kind==='exam')out.push(x.v==='Сдал'?lineOf('ok','Экзамен сдан.'):lineOf('bad','Экзамен НЕ сдан.'))
+    else if(x.kind==='until'){const [d,m,y]=x.v.split('.');const exp=new Date(+y,+m-1,+d)<today;out.push(exp?lineOf('bad',`ОСАГО истекло ${x.v}.`):lineOf('ok',`ОСАГО действует до ${x.v}.`))}
+    else if(x.kind==='clinic')out.push(D.bull.clinics.includes(x.v)?lineOf('ok',`Клиника ${x.v}: аккредитована.`):lineOf('bad',`Клиника ${x.v}: НЕ в списке аккредитованных.`))
+    else if(x.kind==='photo')out.push(x.v===c.face?lineOf('ok','Фото похоже на заявителя.'):lineOf('bad','Фото НЕ похоже на заявителя.'))
+  }
+  if(!out.length)out.push(lineOf('info','Для этого поля сверять не с чем. Отметьте ещё поле другого документа.'));
+  D.notes=[...out.reverse(),...D.notes].slice(0,10);D.marked.clear();deskRender();
+}
+/* --- решения --- */
+function deskCite(D,fxo){D.cites++;if(D.cites>2){fxo.c=(fxo.c||0)-500;fxo.r=(fxo.r||0)-1}if(D.cites>=7)S.over='fired'}
+function deskDecide(kind,reason){
+  const D=S.desk,c=D.client,o=S.off,errs=c.errs,bad=errs.length>0;let fxo={},msg,stamp,ok=false,cite=false;
+  if(kind==='ok'){stamp='ОДОБРЕНО';
+    if(!bad){ok=true;fxo={c:300,x:4,r:0};msg='Документы в порядке. Штамп поставлен.'}
+    else if(c.took){fxo={f:{badDriver:c.svc==='lic'?1:0}};msg='Нарушение пропущено «за конверт».';if(c.usb||chance(.22)){fxo.s=25;fxo.r=-8;msg='Нарушение пропущено, но проверка из УСБ вскрыла конверт.'}}
+    else{cite=true;fxo={r:-3};msg='Пропущено нарушение: '+RULE_BY[errs[0].rule].t;if(c.svc==='lic')fxo.f={badDriver:1}}}
+  else if(kind==='no'){stamp='ОТКАЗАНО';
+    if(!bad){cite=true;fxo={r:-2};msg='Отказ без оснований: документы были в порядке.'}
+    else if(reason!=='_none'&&errs.some(e=>e.rule===reason)){ok=true;fxo={c:350,x:6,r:1};msg='Верно! Причина отказа названа правильно.'}
+    else if(reason==='_none'){fxo={c:100,x:1};msg='Отказали без причины. Заявитель в недоумении, но нарушение было.'}
+    else{fxo={x:1,r:-1};msg='Нарушение было, но причина названа неверно.'}}
+  else if(kind==='hold'){stamp='ЗАДЕРЖАН';
+    const fraud=errs.some(e=>['photo','seal','wanted'].includes(e.rule));
+    if(fraud){ok=true;fxo={c:3000,r:5,x:10};msg='Верно: подделка или розыск! Вызвали наряд, премия 3 000 ₽.'}
+    else{cite=true;fxo={r:-4};msg='Необоснованное задержание: подделки не было.'}}
+  if(c.took&&kind==='no'){/*взял конверт и отказал*/fxo.r=(fxo.r||0)+0;fxo.c=(fxo.c||0)}
+  if(c.usb&&c.took){fxo={c:fxo.c||0,s:45,r:-15};msg='Конверт оказался меченым: заявитель — проверяющий УСБ. Протокол составлен.';cite=false;ok=false}
+  if(cite)deskCite(D,fxo);
+  fx(fxo);D.served++;o.served++;if(ok)D.correct++;
+  D.min+=3;o.mistakes=Math.max(0,D.cites-1);if(c.svc==='lic')LF().stats.exams++;else LF().stats.regs++;
+  D.res={ok,stamp,msg,fx:fxo,cite,say:ok?'Спасибо, до свидания.':'…'};sfx[ok?'stamp':'bad']();
+  if(G.rep<=10||S.over){const why=S.over||'fired';gameOver(why);return}
+  deskRender();
+}
+function deskAsk(){
+  const D=S.desk,c=D.client;c.asked=true;D.min+=4;
+  if(c.errs.length){const r=pick(c.errs).rule;D.say=pick(EXCUSE[r])+(c.bribe?' (…кладёт под бумаги конверт)':'')}
+  else D.say=pick(OK_LINES)+(c.bribe?' (…протягивает «шоколадку» с купюрой)':'');
+  D.notes.unshift(lineOf('info','🗣 «'+D.say+'»'));deskRender();
+}
+function deskEnvelope(){const D=S.desk,c=D.client;if(c.took)return;c.took=true;fx({c:c.bribe,s:6});S.off.gray+=c.bribe;LF().stats.gray+=c.bribe;S.bribeCash=(S.bribeCash||0)+c.bribe;D.notes.unshift(lineOf('bad','💵 Взяли конверт: '+money(c.bribe)+', УСБ +6%.'));if(S.over){gameOver(S.over);return}deskRender()}
+function deskSave(){const L=LF();saveGame('start');toast('💾 Прогресс сохранён: офисный день начнётся заново','good')}
+function deskClick(e){
+  const t=e.target.closest('[data-dk]');if(!t||!S||!S.desk||G.state!=='office')return;ac();
+  const k=t.dataset.dk,D=S.desk;
+  switch(k){
+    case 'doc':D.open=+t.dataset.i;D.client.docs[D.open].seen=1;sfx.click();deskRender();break;
+    case 'close':if(e.target!==t)return;D.open=null;D.modal=null;D.reasons=false;deskRender();break;
+    case 'mark':{const key=t.dataset.k;if(D.marked.has(key))D.marked.delete(key);else D.marked.add(key);sfx.click();deskRender();break}
+    case 'clear':D.marked.clear();deskRender();break;
+    case 'check':D.open=null;deskCheck();break;
+    case 'rules':D.modal='rules';deskRender();break;
+    case 'bull':D.modal='bull';deskRender();break;
+    case 'save':deskSave();break;
+    case 'end':if(confirm('Закрыть окно и закончить рабочий день?'))endOffice();break;
+    case 'ask':deskAsk();break;
+    case 'env':deskEnvelope();break;
+    case 'ok':deskDecide('ok');break;
+    case 'no':D.reasons=true;deskRender();break;
+    case 'reason':D.reasons=false;deskDecide('no',t.dataset.id);break;
+    case 'hold':deskDecide('hold');break;
+    case 'next':deskNext();break;
+  }
+}
+document.getElementById('dk').addEventListener('click',deskClick);
+function deskAfterSpecial(){const o=S.off;o.special=false;hideOv();deskNext()}
 /*LIFE_END*/
 /* ================= update ================= */
 let paused=false;
@@ -1933,6 +2243,7 @@ function setPause(v){paused=v;document.body.classList.toggle('pz',!!v);$('pauseb
 function togglePause(){if(G.state==='play')setPause(!paused)}
 function update(dt){
   if(!S)return;
+  if(G.state==='office'&&S.off&&S.off.mode!=='dtp')return;
   if(window.Scene3D&&Scene3D.copSim)S.cop=Scene3D.copSim();
   if(paused&&G.state==='play'){hud();Scene3D.update(S,G,0,mouse);updateLabels();return}
   if(paused&&G.state!=='play')setPause(false);
@@ -2002,7 +2313,7 @@ function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;try{update(dt)}c
 try{Scene3D.usePack=PSX;Scene3D.init(cvs)}catch(e){console.error(e);$('nogl').style.display='block';cvs.style.display='none'}
 newGame();newShift(true);G.state='title';render();
 requestAnimationFrame(loop);
-window.__dbg={life:{genBoss,genDtp,MINIS,DTPS,startScene,bossCards,wpickA,LOCS,locSelHtml,MODES,genScene,mVin,mLic,mChange,mPass,mQueue,RANKS,EVENTS,SCANDALS,DIVORCE,NIGHT,ASSETS,FAM,CON,EXAMQ,genClient,startOffice,officeAct,officeNext,lifeWrap,evPick,evNext,lifeAct,cExam,cPlate,cReg,cFine,cComplaint,cSchool,cVip,cTO,cPress,cCat,cInspector,fx,fxText,passive,famBlock,nightBlock,assetsBlock,linksBlock,careerBlock,renderEvent,renderOffice},step:update,get G(){return G},get S(){return S},makeCar,startCareer,openPed,PEDDEF};
+window.__dbg={life:{genApplicant:(...a)=>genApplicant(...a),deskCheck:()=>deskCheck(),deskDecide:(...a)=>deskDecide(...a),deskRender:()=>deskRender(),deskNext:(...a)=>deskNext(...a),deskBulletin:()=>deskBulletin(),RULES:()=>RULES,deskAsk:()=>deskAsk(),deskEnvelope:()=>deskEnvelope(),startDesk:()=>startDesk(),genBoss,genDtp,MINIS,DTPS,startScene,bossCards,wpickA,LOCS,locSelHtml,MODES,genScene,mVin,mLic,mChange,mPass,mQueue,RANKS,EVENTS,SCANDALS,DIVORCE,NIGHT,ASSETS,FAM,CON,EXAMQ,genClient,startOffice,officeAct,officeNext,lifeWrap,evPick,evNext,lifeAct,cExam,cPlate,cReg,cFine,cComplaint,cSchool,cVip,cTO,cPress,cCat,cInspector,fx,fxText,passive,famBlock,nightBlock,assetsBlock,linksBlock,careerBlock,renderEvent,renderOffice},step:update,get G(){return G},get S(){return S},makeCar,startCareer,openPed,PEDDEF};
 })();
 </script>
 </body>
