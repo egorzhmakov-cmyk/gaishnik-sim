@@ -1713,11 +1713,11 @@ function renderOffice(){
   const o=S.off,c=o.cur;
   if(o.desk&&!o.special){deskRender();return}
   if(o.mode==='boss')deskRoom();else if(!o.desk)deskHide();
-  const dots=Array.from({length:o.n},(_,i)=>i<o.served?'●':i===o.served?'◉':'○').join(' ');
+  const dots=o.desk?'':Array.from({length:o.n},(_,i)=>i<o.served?'●':i===o.served?'◉':'○').join(' ');
   const opts=o.res?`<div class="bubble" style="margin:0 0 10px;font-style:normal">${o.res.res}</div><div>${fxText(o.res.fx)}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="life" data-k="ofcnext">${o.served>=o.n?'Закрыть окно и подвести итоги':'Следующий клиент'}</button></div>`
    :`<div class="acts">`+c.opts.map((p,i)=>`<button class="btn ${p.bribe?'red':'blue'}" data-act="life" data-k="ofc" data-i="${i}" ${p.need&&G.cash<p.need?"disabled":""}>${p.t}<br><small>${p.sub||''}</small></button>`).join('')+`</div>`;
   showOv(`<div class="card"><div class="dhead"><span class="badge" style="background:${MODES[o.mode||'office'].col}">${MODES[o.mode||'office'].badge}</span><b style="font-size:18px">${c.icon} ${c.title}</b><span class="plt">${MODES[o.mode||'office'].win}${c.win||(c.win=rint(1,9))}</span><span class="today" style="display:inline">${dots}</span></div>
-  <div class="dgrid"><div class="col"><div class="face">${c.P.face}</div><div class="nm">${c.P.full}</div><div class="sub">клиент ${Math.min(o.served+1,o.n)} из ${o.n}</div><div class="bubble">«${c.say}»</div></div>
+  <div class="dgrid"><div class="col"><div class="face">${c.P.face}</div><div class="nm">${c.P.full}</div><div class="sub">${o.desk?'особый посетитель':'клиент '+Math.min(o.served+1,o.n)+' из '+o.n}</div><div class="bubble">«${c.say}»</div></div>
   <div class="col docs"><div class="doc lic"><div class="dt">ДЕЛО / ДОКУМЕНТЫ</div><dl>${c.info.map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl></div>${c.extra||''}
    <div class="doc os"><div class="dt">КОНТРОЛЬ</div><dl><dt>Серые доходы</dt><dd>${money(o.gray)}</dd><dt>Ошибок</dt><dd>${o.mistakes}</dd><dt>Репутация</dt><dd>${Math.round(G.rep)}</dd><dt>УСБ</dt><dd>${G.susp}%</dd></dl></div></div>
   <div class="col">${opts}</div></div></div>`);
@@ -2120,7 +2120,7 @@ function startDesk(){
   S.desk=D;const o=S.off;o.desk=1;o.n=9999;o.special=false;
   G.state='office';hideOv();deskNext(true);
 }
-const tmaxFor=D=>Math.max(4.5,9.5-D.level*.9-D.n*.08);
+const tmaxFor=D=>Math.max(9,17-D.level*.8-D.n*.1);
 function deskNext(first){
   const D=S.desk,o=S.off;D.res=null;
   if(D.n>=D.total&&!first){endOffice();return}
