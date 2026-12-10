@@ -693,7 +693,7 @@ function render(){
   if(G.state==='over')return renderOver();
 }
 function renderTitle(){
-  const best=+(safeGet('gai_best')||0);
+  const best=+(safeGet('gai_best')||0),sv=loadSave();
   showOv(`<div class="card"><div class="title"><h1>СИМУЛЯТОР ГАИШНИКА</h1>
   <p>Пять смен на зимней трассе. Лимит <span class="sign">60</span> · план · ночные встречи · совесть по желанию.<br><small>(да, мы знаем, что теперь это ДПС и ГИБДД — но «ГАИшник» звучит душевнее)</small></p></div>
   <div class="rules">
@@ -704,8 +704,9 @@ function renderTitle(){
    <div class="rule"><b>5 · Делишки.</b> Подброс, «штраф в карман», флирт-предложения, взятки. Подозрение УСБ растёт — на 100% вас берут с поличным.</div>
    <div class="rule"><b>6 · Карьера.</b> План смены, репутация (ниже 10 — увольнение), премия, статус, казино. Камера: клавиша <b>V</b> (за спиной / от первого лица / обзор).</div>
   </div>
+  ${sv?`<div class="row" style="margin-bottom:10px"><button class="btn green" data-act="resume" style="font-size:20px;padding:12px 28px">▶ Продолжить карьеру · смена ${sv.G.day} из 5 · ${money(sv.G.cash)} · реп. ${Math.round(sv.G.rep)}</button></div>`:''}
   <div class="row" style="margin-bottom:10px"><button class="btn sec" data-act="autotog">${autoSel?'✅ Выявленные нарушения отмечаются автоматически':'✋ Режим «вручную»: ищи и отмечай нарушения сам'} <small style="opacity:.7">(нажми, чтобы переключить)</small></button></div>
-  <div class="row"><button class="btn" data-act="start" style="font-size:20px;padding:12px 28px">🚓 Заступить на службу</button></div>
+  <div class="row"><button class="btn" data-act="start" style="font-size:20px;padding:12px 28px">${sv?'🚓 Новая игра (сбросит сохранение)':'🚓 Заступить на службу'}</button></div>
   <p style="text-align:center;color:var(--mute);margin:12px 0 0">${best?'Лучший результат: <b style="color:var(--amber)">'+best+'</b> очков':'Пока нет рекордов — стань первым.'} · Звук: M</p></div>`);
 }
 function logLine(I,kind,text){I.log.unshift({kind,text})}
@@ -962,7 +963,8 @@ ov.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;ac();
   const a=b.dataset.act,I=S&&S.cur;
   switch(a){
-    case 'start':startCareer();break;
+    case 'start':clearSave();startCareer();break;
+    case 'resume':resumeCareer();break;
     case 'tog':{sfx.click();const k=b.dataset.k;if(I.sel.has(k)){I.sel.delete(k);if(I.found.has(k))I.off.add(k)}else{I.sel.add(k);I.off.delete(k)}renderInspect();break}
     case 'autotog':{autoSel=!autoSel;safeSet('gai_auto',autoSel?'1':'0');sfx.click();
       if(G.state==='title'){renderTitle();break}
@@ -999,6 +1001,31 @@ ov.addEventListener('click',e=>{
   }
 });
 function safeGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+/* ---- сохранения карьеры (между сменами) ---- */
+const SAVE_KEY='gai_save_v1';
+function saveGame(phase){
+  try{
+    const data={v:1,phase,t:Date.now(),G:{day:G.day,rep:G.rep,cash:G.cash,susp:G.susp,love:G.love,status:G.status,owned:G.owned,up:G.up,career:G.career}};
+    if(phase==='report'&&S&&S.report)data.report={rep:S.report,plan:S.plan,protocols:S.protocols,fines:S.fines,stats:S.stats,bribeCash:S.bribeCash};
+    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+  }catch(e){}
+}
+function loadSave(){
+  try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return null;const d=JSON.parse(raw);
+    if(!d||d.v!==1||!d.G||typeof d.G.day!=='number'||d.G.day<1||d.G.day>5)return null;return d}catch(e){return null}
+}
+function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
+function resumeCareer(){
+  const sv=loadSave();if(!sv){startCareer();return}
+  newGame();
+  Object.assign(G,sv.G);G.career=Object.assign(newCareerDefaults(),sv.G.career||{});G.up=Object.assign({tablet:0,alco:0,thermos:0,jam:0},sv.G.up||{});G.owned=sv.G.owned||{};
+  G.state='play';newShift(false);
+  if(sv.phase==='report'&&sv.report){
+    Object.assign(S,{report:sv.report.rep,plan:sv.report.plan,protocols:sv.report.protocols,fines:sv.report.fines,stats:sv.report.stats,bribeCash:sv.report.bribeCash,ending:true});
+    G.state='report';render();
+  }else{hideOv();toast('Карьера загружена: смена '+G.day+' из 5','good')}
+}
+function newCareerDefaults(){return{protocols:0,fines:0,drunk:0,stolen:0,dep:0,fake:0,drugs:0,bribes:0,refused:0,falseAcc:0,amb:0,vip:0,missedMajor:0,stops:0,planted:0,plantFail:0,framed:0,pocketed:0,loot:0,flirts:0,charity:0,gambled:0,peds:0,saved:0}}
 function safeSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 
 /* ================= shift flow ================= */
@@ -1019,8 +1046,8 @@ function endShift(){
   G.state='report';render();
 }
 function nextShift(){
-  if(G.day>=5){G.state='final';render();return}
-  G.day++;G.state='play';newShift(false);hideOv();toast('Новая смена. Погода всё та же — зима.','good')
+  if(G.day>=5){clearSave();G.state='final';render();return}
+  G.day++;G.state='play';newShift(false);hideOv();saveGame('start');toast('Новая смена. Погода всё та же — зима.','good')
 }
 function buy(id){
   const g=SHOP.find(s=>s.id===id);
@@ -1040,6 +1067,7 @@ function bet(v){
   renderReport();
 }
 function renderReport(){
+  saveGame('report');
   const R=S.report,K=S.stats;
   const card=(icon,name,desc,btn)=>`<div class="item"><h3>${icon} ${name}</h3><p>${desc}</p>${btn}</div>`;
   const gear=SHOP.map(it=>{const lv=G.up[it.id],maxed=lv>=it.max,pr=maxed?0:it.price[lv];
@@ -1069,7 +1097,7 @@ function renderReport(){
   <h3>💎 Статус и роскошь</h3><div class="shop">${luxe}</div>
   <div class="row"><button class="btn" data-act="next">${G.day>=5?'🏁 Итоги карьеры':'▶ Следующая смена'}</button></div></div>`);
 }
-function gameOver(reason){G.state='over';S.over=reason;S.cur=null;S.pulling=null;render()}
+function gameOver(reason){clearSave();G.state='over';S.over=reason;S.cur=null;S.pulling=null;render()}
 function renderOver(){
   const sting=S.over==='sting';
   showOv(`<div class="card" style="max-width:640px;text-align:center"><h1 style="color:var(--red);font-size:36px">${sting?'ВЗЯТ С ПОЛИЧНЫМ':'УВОЛЕН'}</h1>
